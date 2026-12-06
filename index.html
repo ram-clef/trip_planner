@@ -30,7 +30,7 @@ document.body.dataset.mode=m==="light"||m==="dark"?m:(matchMedia("(prefers-color
     </div>
     <div class="actions">
       <button id="startBtn" class="btn ghost" type="button" aria-label="Start a new trip">New</button>
-      <button id="modeBtn" class="btn ghost" type="button">Theme</button>
+      <button id="modeBtn" class="btn ghost mode-switch" type="button" role="switch" aria-label="Dark mode" aria-checked="false" title="Light / Dark mode"><span aria-hidden="true">☀</span><span aria-hidden="true">☾</span></button>
       <button id="exportMenu" class="btn solid">Export</button>
     </div>
   </div>
@@ -136,10 +136,6 @@ document.body.dataset.mode=m==="light"||m==="dark"?m:(matchMedia("(prefers-color
       <p class="full muted" id="saved">Changes save automatically on this device.</p>
     </form>
     <div class="card">
-      <h3>Appearance</h3>
-      <div class="row"><button class="chip" data-mode-set="auto">🖥️ Auto</button><button class="chip" data-mode-set="light">☀️ Light</button><button class="chip" data-mode-set="dark">🌙 Dark</button></div>
-    </div>
-    <div class="card">
       <h3>Trip theme</h3>
       <div class="tiles themes"></div>
     </div>
@@ -182,6 +178,10 @@ document.body.dataset.mode=m==="light"||m==="dark"?m:(matchMedia("(prefers-color
         <div class="row"><button class="btn primary">Save profile</button></div>
       </form>
     </section>
+    <section class="card" aria-labelledby="appearanceHeading">
+      <h2 id="appearanceHeading">Appearance</h2>
+      <div class="row"><button class="chip" data-mode-set="auto">🖥️ Auto</button><button class="chip" data-mode-set="light">☀️ Light</button><button class="chip" data-mode-set="dark">🌙 Dark</button></div>
+    </section>
     <section class="card"><div class="row between"><h2>My Trips</h2><button type="button" id="profileNewTrip" class="btn primary">Plan a new trip</button></div>
       <div id="profileStats" class="trip-stats"></div>
       <h3>Trip history</h3>
@@ -192,14 +192,14 @@ document.body.dataset.mode=m==="light"||m==="dark"?m:(matchMedia("(prefers-color
 </main>
 
 <footer class="wrap muted">
-  <details class="card">
-    <summary>About TrailMate</summary>
-    <p>TrailMate brings trip planning, packing lists, and memories together in an offline-friendly travel journal.</p>
-    <p>Designed and developed by <strong>Pruthvi Raj</strong>.</p>
-    <div class="row"><a href="https://ram-clef.github.io/portfolio/" target="_blank" rel="noopener">Portfolio</a>
-      <a href="mailto:raj.pruthvicp@gmail.com">Contact developer</a>
-      <a href="https://www.linkedin.com/in/pruthviraj-cp" target="_blank" rel="noopener">LinkedIn</a></div>
-  </details>
+  <section class="card about-trailmate" aria-labelledby="aboutTitle">
+    <div><h2 id="aboutTitle">About TrailMate</h2>
+    <p>Plan the route, pack with your group, and collect the photos and stories you want to keep. Export your journey as a travel journal when you get home.</p></div>
+    <div class="about-credit"><p>Designed and developed by <strong>Pruthvi Raj</strong></p>
+    <div class="row"><a class="btn" href="https://ram-clef.github.io/portfolio/" target="_blank" rel="noopener">Portfolio ↗</a>
+      <a class="btn" href="mailto:raj.pruthvicp@gmail.com">Contact developer</a>
+      <a class="btn" href="https://www.linkedin.com/in/pruthviraj-cp" target="_blank" rel="noopener">LinkedIn ↗</a></div></div>
+  </section>
   <p>Your trip saves on this device. Export a JSON backup to restore it elsewhere.</p>
   <button id="installBtn" type="button" class="btn" hidden>Install app</button>
 </footer>

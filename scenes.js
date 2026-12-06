@@ -7,20 +7,20 @@ const windows = list => list.map(([x, w, h]) => { let o = ""; for (let i = x + 1
 const FRONT = [[250,70,90],[330,60,130],[400,90,75],[500,55,150],[565,80,100],[655,65,120],[730,100,70],[840,60,110],[910,80,85],[130,100,70],[0,110,95],[1000,90,120],[1100,100,80]];
 
 const SCENES = {
-  lake:{icon:"🛶",name:"Lakeside",tag:"On the water",fx:["",0],art:
+  lake:{icon:"🛶",name:"Lakeside",tag:"On the water",fx:["",7],art:
     `<circle cx="895" cy="52" r="29" fill="#ffe6ac"/><path fill="var(--far)" d="M0 150L180 68l130 62 205-92 183 102 179-64 184 53 139-45v136H0z"/><path fill="var(--leaf)" d="M0 143q290-32 564 1t636-8v84H0z"/><path d="M230 171h145m292 17h189m-60-27h91" stroke="#fff" opacity=".55" stroke-width="3"/><path fill="var(--ink)" d="M508 153h105q-20 23-53 21t-52-21z"/>${ground("M0 220v-25q200-30 409 1t791-6v30z")}`},
-  canyon:{icon:"🌄",name:"Canyon",tag:"Along the canyon rim",fx:["",0],art:
+  canyon:{icon:"🌄",name:"Canyon",tag:"Along the canyon rim",fx:["",6],art:
     `<circle cx="740" cy="52" r="33" fill="#ffc899"/><path fill="var(--far)" d="M0 68h140l32 39h111l33 42h120l32 28h180l26-32h159l38-54h196l33-29h100v158H0z"/><path fill="var(--leaf)" d="M0 105h112l41 42h182l36 38h405l58-47h160l30-34h176v116H0z"/>${ground("M0 220v-62l180 9 129 33 309 5 189-10 213-28 180-6v59z")}`},
   snow:{icon:"🏔️", name:"Snow", tag:"Bundle up for the peaks", fx:["❄", 22], art:
     `<path fill="var(--far)" d="M0 220V140L180 60 300 140 470 30 640 150 780 70 930 150 1060 50 1200 130V220z"/><path fill="#fff" opacity=".9" d="M470 30l-62 44 28-6 20 16 22-18 24 10 18-2zM780 70l-45 31 25-5 18 14 18-14 22 7zM180 60l-48 24 30-3 17 13 20-14 20 8z"/>${tree(330,200,.7,"var(--ink)")}${tree(385,205,.5,"var(--ink)")}${tree(850,200,.65,"var(--ink)")}${ground("M0 220V180Q200 140 420 185T820 178T1200 170V220z")}`},
   hills:{icon:"⛰️", name:"Hills", tag:"Winding roads and fresh air", fx:["☁", 4], art:
     `<path fill="var(--far)" opacity=".7" d="M0 220V130Q150 40 330 120T660 80T960 100T1200 70V220z"/><path fill="var(--leaf)" d="M0 220V160Q200 80 430 165T800 125T1200 150V220z"/><path fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="14 10" opacity=".7" d="M380 200Q520 150 600 175T760 140"/><g transform="translate(790 112)"><path fill="#fff" d="M0 16h34v22H0z"/><path fill="var(--ink)" d="M-5 18L17 0l22 18z"/></g>${ground("M0 220V185Q220 150 460 195T900 180T1200 190V220z")}`},
-  beach:{icon:"🏖️", name:"Beach", tag:"Sun, sand and sea breeze", fx:["", 0], art:
+  beach:{icon:"🏖️", name:"Beach", tag:"Sun, sand and sea breeze", fx:["", 2], art:
     `<path class="wave" fill="var(--far)" opacity=".75" d="M-200 220V135q50-22 100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0V220z"/><path class="wave two" fill="var(--leaf)" opacity=".35" d="M-200 220V158q50-20 100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0V220z"/><path fill="#fff" d="M590 122l26-60v60z"/><path fill="var(--ink)" d="M566 126h76l-14 14h-48z"/>${ground("M0 220V178Q300 150 620 188T1200 172V220z")}${palm(800,1)}${palm(865,.7)}`},
   forest:{icon:"🌲", name:"Forest", tag:"Into the green", fx:["🍃", 9], art:
     `${Array.from({length:24},(_, i) => tree(i * 52 + 10, 190 - (i % 3) * 8, .85 + (i % 4) * .12, "var(--far)")).join("")}${[300,355,420,760,830,885].map((x,i) => tree(x, 212, 1 + (i % 3) * .2, "var(--ink)")).join("")}${ground("M0 220V188Q300 165 600 195T1200 182V220z")}`},
-  desert:{icon:"🏜️", name:"Desert", tag:"Golden dunes ahead", fx:["", 0], art:
+  desert:{icon:"🏜️", name:"Desert", tag:"Golden dunes ahead", fx:["", 22], art:
     `<path fill="var(--far)" d="M0 220V130Q180 80 360 135Q520 60 720 140Q900 75 1200 125V220z"/><path fill="var(--leaf)" opacity=".8" d="M0 220V175Q260 100 520 180Q780 120 1200 165V220z"/><path fill="none" stroke="var(--ink)" stroke-width="13" stroke-linecap="round" d="M790 185V105M790 148h-24v-25M790 135h24v-23"/><path fill="var(--ink)" d="M340 175l45-52 45 52z"/><path fill="var(--bg)" d="M385 142l-13 33h26z"/>${ground("M0 220V188Q300 160 640 196T1200 180V220z")}`},
-  city:{icon:"🏙️", name:"City", tag:"Streets, sights and city lights", fx:["", 0], art:
+  city:{icon:"🏙️", name:"City", tag:"Streets, sights and city lights", fx:["", 16], art:
     `${city([[290,50,160],[370,70,110],[460,45,185],[610,60,170],[700,45,135],[790,70,165],[880,50,115],[190,60,125],[60,70,150],[980,60,150],[1070,90,115]],"var(--far)")}${city(FRONT,"var(--ink)")}<g class="lights" fill="#ffd877">${windows(FRONT)}</g>${ground("M0 220V194H1200V220z")}`}
 };

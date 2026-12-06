@@ -4,7 +4,7 @@ const $$ = s => [...document.querySelectorAll(s)];
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-const GROUPS = {Individual:"🧍", Couple:"💑", Family:"👨‍👩‍👧", Friends:"🤝", Others:"👥"};
+const GROUPS = {Individual:"🧍", Couple:"🫶", Family:"👨‍👩‍👧", Friends:"🤝", Others:"👥"};
 const AGES = ["Adult","Child","Senior"];
 const THEMES = Object.keys(SCENES);
 const FIELDS = ["title","from","to","start","end","notes","group","sosName","sosPhone","fromCoords","toCoords"];
@@ -134,7 +134,7 @@ try { const m = localStorage.getItem(MODE_KEY); if (m === "light" || m === "dark
 function applyMode() {
   const dark = mode === "dark" || (mode === "auto" && darkQuery.matches);
   document.body.dataset.mode = dark ? "dark" : "light";
-  $("#modeBtn").setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+  $("#modeBtn").setAttribute("aria-checked", String(dark));
   $$("[data-mode-set]").forEach(b => b.classList.toggle("on", b.dataset.modeSet === mode));
   paintBar();
 }
@@ -143,9 +143,11 @@ $("#modeBtn").onclick = () => setMode(document.body.dataset.mode === "dark" ? "l
 $$("[data-mode-set]").forEach(b => b.onclick = () => setMode(b.dataset.modeSet));
 darkQuery.addEventListener("change", applyMode);
 function renderTips() {
+  const destination = SCENES[state.theme];
+  const advice = THEME_SAFETY[state.theme];
   const winter = state.theme === "snow", t = state.trip;
   const own = t.sosPhone.trim() ? `<a href="tel:${esc(t.sosPhone.replace(/[^+\d]/g, ""))}"><b>${esc(t.sosPhone)}</b>${esc(t.sosName || "My emergency contact")}</a>` : "";
-  $("#tab-tips").innerHTML = `<div class="card"><h3>🚨 Emergency numbers</h3><div class="sos">${own}${
+  $("#tab-tips").innerHTML = `<section class="card" id="destinationSafety"><h2>${destination.icon} ${esc(destination.name)} safety</h2><ul>${advice.map(t=>`<li>${esc(t)}</li>`).join("")}</ul></section><div class="card"><h3>🚨 Emergency numbers</h3><div class="sos">${own}${
     SOS.map(([num,label]) => `<a href="tel:${num}"><b>${num}</b>${label}</a>`).join("")
   }</div><p class="muted">The preset numbers are for India. Elsewhere, check the local numbers. Add your own contact in the Trip tab.</p></div>` +
   [...(GROUP_TIPS[state.trip.group] ? [GROUP_TIPS[state.trip.group]] : []), ...TIPS.filter(s => winter || !s.winter)].map((s,i) => `<details class="card"${i ? "" : " open"}><summary>${s.t}</summary><ul>${s.l.map(x => `<li>${x}</li>`).join("")}</ul></details>`).join("") +
@@ -1053,6 +1055,27 @@ addEventListener("storage", e => { if (e.key === KEY) { state = load(); renderAl
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 initSpending();
 renderAll();
-openTab("trip");
-// Ask for the plan on first visit, and once for data saved by the earlier version.
-if (!state.members.length && !state.skipped) openPlanner("first");
+let firstVisit = true;
+try {
+  firstVisit = !localStorage.getItem("trailmate.visited");
+  localStorage.setItem("trailmate.visited","1");
+} catch (_) {}
+openTab(firstVisit ? "profile" : "trip");
+
+const hero = $(".hero");
+const pointerMotion = matchMedia("(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)");
+hero.addEventListener("pointermove", event => {
+  if (!pointerMotion.matches || event.pointerType === "touch") return;
+  const box = hero.getBoundingClientRect();
+  hero.style.setProperty("--motion-x", ((event.clientX-box.left)/box.width-.5)*14 + "px");
+  hero.style.setProperty("--motion-y", ((event.clientY-box.top)/box.height-.5)*10 + "px");
+});
+hero.addEventListener("pointerleave", () => {
+  hero.style.removeProperty("--motion-x");
+  hero.style.removeProperty("--motion-y");
+});
+document.addEventListener("pointermove", event => {
+  if (!pointerMotion.matches || event.pointerType === "touch") return;
+  document.body.style.setProperty("--page-motion-x", event.clientX + "px");
+  document.body.style.setProperty("--page-motion-y", event.clientY + "px");
+});
