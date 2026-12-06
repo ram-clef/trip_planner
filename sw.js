@@ -1,7 +1,8 @@
 // Bump VERSION whenever you change any file, so installed apps pick up the update.
-const VERSION = "trailmate-v4";
-const FILES = ["./","index.html","styles.css","tips.js","lists.js","scenes.js","app.js","manifest.webmanifest",
-  "vendor/jspdf.umd.min.js","vendor/jspdf.plugin.autotable.min.js",
+const VERSION = "trailmate-v28";
+const FILES = ["./","index.html","styles.css","tips.js","lists.js","scenes.js","roadmap.js","app.js","manifest.webmanifest",
+  "backup.js","spending.js","vendor/jspdf.umd.min.js",
+  ...["city","snow","hills","beach","forest","desert","lake","canyon"].map(theme => "themes/" + theme + ".webp"),
   "icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys()

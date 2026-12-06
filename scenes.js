@@ -7,6 +7,10 @@ const windows = list => list.map(([x, w, h]) => { let o = ""; for (let i = x + 1
 const FRONT = [[250,70,90],[330,60,130],[400,90,75],[500,55,150],[565,80,100],[655,65,120],[730,100,70],[840,60,110],[910,80,85],[130,100,70],[0,110,95],[1000,90,120],[1100,100,80]];
 
 const SCENES = {
+  lake:{icon:"🛶",name:"Lakeside",tag:"On the water",fx:["",0],art:
+    `<circle cx="895" cy="52" r="29" fill="#ffe6ac"/><path fill="var(--far)" d="M0 150L180 68l130 62 205-92 183 102 179-64 184 53 139-45v136H0z"/><path fill="var(--leaf)" d="M0 143q290-32 564 1t636-8v84H0z"/><path d="M230 171h145m292 17h189m-60-27h91" stroke="#fff" opacity=".55" stroke-width="3"/><path fill="var(--ink)" d="M508 153h105q-20 23-53 21t-52-21z"/>${ground("M0 220v-25q200-30 409 1t791-6v30z")}`},
+  canyon:{icon:"🌄",name:"Canyon",tag:"Along the canyon rim",fx:["",0],art:
+    `<circle cx="740" cy="52" r="33" fill="#ffc899"/><path fill="var(--far)" d="M0 68h140l32 39h111l33 42h120l32 28h180l26-32h159l38-54h196l33-29h100v158H0z"/><path fill="var(--leaf)" d="M0 105h112l41 42h182l36 38h405l58-47h160l30-34h176v116H0z"/>${ground("M0 220v-62l180 9 129 33 309 5 189-10 213-28 180-6v59z")}`},
   snow:{icon:"🏔️", name:"Snow", tag:"Bundle up for the peaks", fx:["❄", 22], art:
     `<path fill="var(--far)" d="M0 220V140L180 60 300 140 470 30 640 150 780 70 930 150 1060 50 1200 130V220z"/><path fill="#fff" opacity=".9" d="M470 30l-62 44 28-6 20 16 22-18 24 10 18-2zM780 70l-45 31 25-5 18 14 18-14 22 7zM180 60l-48 24 30-3 17 13 20-14 20 8z"/>${tree(330,200,.7,"var(--ink)")}${tree(385,205,.5,"var(--ink)")}${tree(850,200,.65,"var(--ink)")}${ground("M0 220V180Q200 140 420 185T820 178T1200 170V220z")}`},
   hills:{icon:"⛰️", name:"Hills", tag:"Winding roads and fresh air", fx:["☁", 4], art:

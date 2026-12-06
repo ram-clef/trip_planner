@@ -20,20 +20,32 @@ document.body.dataset.mode=m==="light"||m==="dark"?m:(matchMedia("(prefers-color
 </script>
 <header class="hero">
   <div class="bar">
-    <span class="brand"><span id="brandIcon">🧭</span> TrailMate</span>
+    <div class="hero-identity">
+      <button type="button" id="headerProfile" class="btn ghost" aria-label="Profile" title="Profile">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+          <circle cx="12" cy="8" r="3.4"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/>
+        </svg>
+      </button>
+      <span class="brand"><span id="brandIcon">🧭</span> TrailMate</span>
+    </div>
     <div class="actions">
-      <button id="installBtn" class="btn ghost" hidden>Install app</button>
-      <button id="modeBtn" class="btn ghost" type="button"></button>
-      <button id="pdfBtn" class="btn solid">⬇ PDF</button>
+      <button id="startBtn" class="btn ghost" type="button" aria-label="Start a new trip">New</button>
+      <button id="modeBtn" class="btn ghost" type="button">Theme</button>
+      <button id="exportMenu" class="btn solid">Export</button>
     </div>
   </div>
-  <div class="wrap">
+  <div class="wrap hero-content">
+    <div class="hero-story">
     <h1 id="heroTitle">My Trip</h1>
     <p id="tagline"></p>
     <p id="heroRoute"></p>
+    <button type="button" class="btn ghost hero-journey" data-trip-link="journey">Explore itinerary ↗</button>
+    </div>
+    <div class="hero-details">
     <p id="heroGroup"></p>
     <p id="heroDates"></p>
     <div id="countdown" class="pill"></div>
+    </div>
   </div>
   <svg class="scene" id="scene" viewBox="0 0 1200 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
   <div class="orb" aria-hidden="true"></div>
@@ -42,13 +54,21 @@ document.body.dataset.mode=m==="light"||m==="dark"?m:(matchMedia("(prefers-color
 
 <main class="wrap">
   <section id="planner" hidden>
+    <aside class="card" id="backupDownloads" hidden>
+      <h3>Trip backup files</h3>
+      <p class="muted">If a download was blocked, use these buttons. To restore this trip, choose Import backup in the Trip tab and select the JSON file.</p>
+      <div class="row">
+        <button type="button" class="btn" id="backupJsonDownload">Download JSON</button>
+        <button type="button" class="btn" id="backupPdfDownload">Download PDF</button>
+      </div>
+    </aside>
     <form id="planForm" class="card grid">
-      <div class="full"><h3>🧳 Plan your trip</h3><p class="muted">Your page and checklists are built from these answers.</p></div>
-      <label>From<input name="from" maxlength="60" placeholder="Starting city" required></label>
-      <label>To<input name="to" maxlength="60" placeholder="Destination" required></label>
+      <h3 class="full" id="planHeading">Plan your trip</h3>
+      <label>From<input name="from" maxlength="60" placeholder="Starting city" autocomplete="off" required></label>
+      <label>To<input name="to" maxlength="60" placeholder="Destination" autocomplete="off" required></label>
       <label>Start date<input type="date" name="start"></label>
       <label>End date<input type="date" name="end"></label>
-      <label class="full">Trip name (optional)<input name="title" maxlength="80" placeholder="e.g. Summer Holiday"></label>
+      <label class="full">Trip name (optional)<input name="title" maxlength="80" placeholder="e.g. Summer Holiday" autocomplete="off"></label>
       <fieldset class="full"><legend>Destination type</legend><div class="tiles" id="themeTiles"></div></fieldset>
       <fieldset class="full"><legend>Who is travelling?</legend><div class="row" id="groupTypes"></div></fieldset>
       <label class="full" id="countWrap">How many members (including you)?<input type="number" name="count" min="2" max="15" value="4" inputmode="numeric"></label>
@@ -58,10 +78,12 @@ document.body.dataset.mode=m==="light"||m==="dark"?m:(matchMedia("(prefers-color
     </form>
   </section>
 
-  <nav class="tabs" role="tablist">
-    <button role="tab" data-tab="list" aria-selected="true">✅ Checklist</button>
-    <button role="tab" data-tab="trip" aria-selected="false">🗺️ Trip</button>
-    <button role="tab" data-tab="tips" aria-selected="false">💡 Tips &amp; Safety</button>
+  <nav class="tabs" role="tablist" aria-label="Trip sections">
+    <button role="tab" data-tab="list" aria-selected="true">Packing</button>
+    <button role="tab" data-tab="trip" aria-selected="false">Home</button>
+    <button role="tab" data-tab="journey" aria-selected="false">Journey</button>
+    <button role="tab" data-tab="activities" aria-selected="false">Things to do</button>
+    <button role="tab" data-tab="tips" aria-selected="false">Safety</button>
   </nav>
 
   <section id="tab-list">
@@ -85,11 +107,27 @@ document.body.dataset.mode=m==="light"||m==="dark"?m:(matchMedia("(prefers-color
   </section>
 
   <section id="tab-trip" hidden>
-    <div class="card"><div class="row between"><h3>👥 Travellers</h3><button id="editGroup" class="btn primary">Edit group</button></div><div id="memberList"></div></div>
+    <section id="liveHome" class="card" aria-label="Live trip" hidden></section>
+    <section class="card" aria-labelledby="overviewTitle">
+      <h2 id="overviewTitle">Your trip at a glance</h2>
+      <div class="trip-stats" id="tripStats"></div>
+      <div class="row trip-shortcuts">
+        <button type="button" class="btn primary" data-trip-link="journey">Open journey</button>
+        <button type="button" class="btn" data-trip-link="list">Review packing</button>
+        <button type="button" class="btn" data-trip-link="activities">View things to do</button>
+      </div>
+    </section>
+    <section class="card" aria-labelledby="budgetTitle">
+      <div class="row between"><h3 id="budgetTitle">Trip spending</h3><div class="row"><button class="btn" id="editBudget">Set budget</button><button class="btn primary" id="addExpense">Add expense</button></div></div>
+      <p id="spendingSummary"></p><div id="expenseList"></div>
+    </section>
+    <div class="card"><div class="row between"><h3>Trip details</h3><button id="editGroup" class="btn primary">Edit trip details</button></div><div id="memberList"></div></div>
     <form id="tripForm" class="card grid">
       <label class="full">Trip name<input name="title" maxlength="80"></label>
       <label>From<input name="from" maxlength="60" placeholder="Starting city"></label>
       <label>To<input name="to" maxlength="60" placeholder="Destination"></label>
+      <label>Departure coordinates (optional)<input name="fromCoords" maxlength="48" placeholder="Latitude, longitude"></label>
+      <label>Destination coordinates (optional)<input name="toCoords" maxlength="48" placeholder="Latitude, longitude"></label>
       <label>Start date<input type="date" name="start"></label>
       <label>End date<input type="date" name="end"></label>
       <label>Emergency contact name<input name="sosName" maxlength="60" placeholder="Family, hotel, local help"></label>
@@ -102,24 +140,69 @@ document.body.dataset.mode=m==="light"||m==="dark"?m:(matchMedia("(prefers-color
       <div class="row"><button class="chip" data-mode-set="auto">🖥️ Auto</button><button class="chip" data-mode-set="light">☀️ Light</button><button class="chip" data-mode-set="dark">🌙 Dark</button></div>
     </div>
     <div class="card">
-      <h3>Theme</h3>
+      <h3>Trip theme</h3>
       <div class="tiles themes"></div>
     </div>
     <div class="card">
-      <h3>Backup &amp; reset</h3>
+      <h3>Export &amp; reset</h3>
       <div class="row">
-        <button id="exportBtn" class="btn">Export backup</button>
+        <button id="exportTrip" class="btn primary">Export trip</button>
+        <button id="exportBtn" class="btn">Export backup (JSON)</button>
         <label class="btn">Import backup<input id="importFile" type="file" accept=".json,application/json" hidden></label>
         <button id="uncheckBtn" class="btn">Untick all</button>
-        <button id="newBtn" class="btn danger">Plan a new trip</button>
+        <button id="newBtn" class="btn danger">＋ Start new trip</button>
       </div>
     </div>
   </section>
 
+  <section id="tab-journey" hidden>
+    <section class="card journey-board" aria-labelledby="journeyHeading">
+      <div class="row between"><h2 id="journeyHeading">Journey roadmap</h2><button class="btn primary" id="addNote">Add stop</button></div>
+      <div class="row route-actions" id="journeyActions"></div>
+      <div class="journey-layout"><div id="journeyRoadmap"></div><div id="journeyNotes"></div></div>
+      <button class="btn" id="exportMemories" hidden>Export journey notes</button>
+    </section>
+  </section>
+
   <section id="tab-tips" hidden></section>
+  <section id="tab-activities" hidden>
+    <div class="card section-heading row between">
+      <div><h2>Things to do</h2><p class="muted" id="activityCount"></p></div>
+      <button class="btn primary" id="addActivity">Add activity</button>
+    </div>
+    <div id="activityList" class="activity-grid"></div>
+  </section>
+  <section id="tab-profile" hidden>
+    <section class="card"><h2>Profile</h2>
+      <form id="profileForm" class="grid">
+        <label>Name (optional)<input name="displayName" maxlength="60" autocomplete="nickname"></label>
+        <label>Mobile (optional)<input name="mobile" type="tel" maxlength="30" autocomplete="tel"></label>
+        <label class="full">Address (optional)<textarea name="address" maxlength="250" autocomplete="street-address"></textarea></label>
+        <label>Gender (optional)<select name="gender"><option value="">Leave blank</option><option>Woman</option><option>Man</option><option>Non-binary</option><option>Prefer to self-describe</option><option>Prefer not to say</option></select></label>
+        <div class="row"><button class="btn primary">Save profile</button></div>
+      </form>
+    </section>
+    <section class="card"><div class="row between"><h2>My Trips</h2><button type="button" id="profileNewTrip" class="btn primary">Plan a new trip</button></div>
+      <div id="profileStats" class="trip-stats"></div>
+      <h3>Trip history</h3>
+      <label>Show trips<select id="historyFilter"><option value="">All trips</option><option>Live</option><option>Upcoming</option><option>Completed</option><option>Unscheduled</option></select></label>
+      <div id="myTrips"></div>
+    </section>
+  </section>
 </main>
 
-<footer class="wrap muted">Your data stays in this browser. Export a backup before clearing browser data.</footer>
+<footer class="wrap muted">
+  <details class="card">
+    <summary>About TrailMate</summary>
+    <p>TrailMate brings trip planning, packing lists, and memories together in an offline-friendly travel journal.</p>
+    <p>Designed and developed by <strong>Pruthvi Raj</strong>.</p>
+    <div class="row"><a href="https://ram-clef.github.io/portfolio/" target="_blank" rel="noopener">Portfolio</a>
+      <a href="mailto:raj.pruthvicp@gmail.com">Contact developer</a>
+      <a href="https://www.linkedin.com/in/pruthviraj-cp" target="_blank" rel="noopener">LinkedIn</a></div>
+  </details>
+  <p>Your trip saves on this device. Export a JSON backup to restore it elsewhere.</p>
+  <button id="installBtn" type="button" class="btn" hidden>Install app</button>
+</footer>
 
 <dialog id="dlg">
   <form method="dialog" id="dlgForm">
@@ -131,13 +214,112 @@ document.body.dataset.mode=m==="light"||m==="dark"?m:(matchMedia("(prefers-color
     </div>
   </form>
 </dialog>
+<dialog id="newDlg" aria-labelledby="newTitle">
+  <form method="dialog">
+    <h3 id="newTitle">Start a new trip?</h3>
+    <p>Would you like to carry the same details to the new trip?</p>
+    <p class="muted" id="carryInfo"></p>
+    <label class="check"><input type="checkbox" id="backupFirst" checked> Download the current trip as separate JSON and PDF files</label>
+    <p class="muted" id="newBackupStatus" role="status" hidden></p>
+    <p class="muted">Your current trip stays in My Trips when you create a new one.</p>
+    <div class="choices">
+      <button class="btn primary" value="carry">Yes, carry over</button>
+      <button class="btn" value="fresh">No, start fresh</button>
+      <button class="btn" value="cancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="exportDialog" aria-labelledby="exportHeading">
+  <form id="exportForm">
+    <h3 id="exportHeading">Export trip</h3>
+    <fieldset>
+      <legend>Include</legend>
+      <label class="check"><input type="checkbox" name="details" checked> Trip details</label>
+      <label class="check"><input type="checkbox" name="checklist" checked> Packing checklist</label>
+      <label class="check"><input type="checkbox" name="journey" checked> Journey notes and photos</label>
+      <label class="check"><input type="checkbox" name="activities" checked> Things to do</label>
+      <label class="check"><input type="checkbox" name="spending"> Trip spending</label>
+    </fieldset>
+    <label>Format
+      <select name="format">
+        <option value="html">Journey page (HTML)</option>
+        <option value="pdf">Save as PDF</option>
+      </select>
+    </label>
+    <p class="muted" id="exportStatus" role="status" hidden></p>
+    <div class="row end">
+      <button type="button" class="btn" id="exportCancel">Cancel</button>
+      <button class="btn primary">Export</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="moneyDialog" aria-labelledby="moneyHeading">
+  <form id="moneyForm" class="grid">
+    <h3 class="full" id="moneyHeading">Trip spending</h3>
+    <label class="full" id="expenseLabel">Expense name<input name="label" maxlength="120" placeholder="e.g. Train tickets"></label>
+    <label>Amount<input type="number" name="amount" min="0" max="999999999" step=".01" inputmode="decimal" required></label>
+    <label>Currency<select name="currency"><option>INR</option><option>USD</option><option>EUR</option><option>GBP</option></select></label>
+    <p class="full muted" id="moneyStatus" role="status"></p>
+    <div class="full row end"><button type="button" class="btn" id="moneyCancel">Cancel</button><button class="btn primary">Save</button></div>
+  </form>
+</dialog>
+<dialog id="activityDialog" aria-labelledby="activityHeading">
+  <form class="grid" id="activityForm">
+    <h3 class="full" id="activityHeading">Add activity</h3>
+    <label class="full">Place<select name="placeId"></select></label>
+    <label class="full">Activity<input name="title" placeholder="e.g. Sunset photo shoot" maxlength="120" required></label>
+    <label class="full">Description<textarea name="description" rows="4" maxlength="2000"></textarea></label>
+    <label class="full">Reference links<textarea name="links" rows="3" maxlength="2000" placeholder="One web link per line"></textarea></label>
+    <p class="full muted" id="activityStatus" role="status" hidden></p>
+    <div class="full row end"><button type="button" class="btn" id="activityCancel">Cancel</button><button class="btn primary">Save activity</button></div>
+  </form>
+</dialog>
+<dialog id="noteDialog" aria-labelledby="noteHeading">
+  <form class="grid" id="noteForm">
+    <h3 class="full" id="noteHeading">Add journey note</h3>
+    <label class="full">Place name<input name="place" maxlength="120" required></label>
+    <label class="full">Itinerary position<select name="position"></select></label>
+    <label>Date<input type="date" name="date"></label>
+    <label>Local time<input type="time" name="time"></label>
+    <div class="full">
+      <label>Location details<input name="location" maxlength="250" autocomplete="off" placeholder="Search for a place or address"></label>
+      <p id="addressStatus" class="muted" role="status" hidden></p>
+      <ul id="addressResults" class="address-results" aria-label="Suggested addresses" hidden></ul>
+      <small id="addressCredits" hidden>Address search by Photon · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></small>
+    </div>
+    <label>Latitude<input name="latitude" type="number" min="-90" max="90" step="any" inputmode="decimal"></label>
+    <label>Longitude<input name="longitude" type="number" min="-180" max="180" step="any" inputmode="decimal"></label>
+    <div class="full row"><button type="button" class="btn" id="noteLocate">Use current location</button><span id="locationStatus" class="muted" role="status"></span></div>
+    <label class="full">Description<textarea name="description" rows="4" maxlength="3000"></textarea></label>
+    <label class="full check"><input name="routeStop" type="checkbox" checked> Include this stop in driving directions</label>
+    <fieldset class="full"><legend>Journey photos</legend><div class="row">
+      <button type="button" class="btn primary" id="takePhoto">Capture photo</button>
+      <input name="camera" type="file" accept="image/*" capture="environment" hidden>
+      <button type="button" class="btn" id="browsePhotos">Browse photos</button>
+      <input name="photos" type="file" accept="image/*" multiple hidden>
+    </div></fieldset>
+    <div class="full" id="cameraPanel" hidden>
+      <video id="cameraPreview" muted playsinline autoplay style="display:block;width:100%;max-height:38vh;background:#101820;border-radius:12px"></video>
+      <div class="row"><button type="button" class="btn primary" id="cameraShutter">Take picture</button><button type="button" class="btn" id="cameraClose">Close camera</button></div>
+    </div>
+    <div class="full note-photos" id="notePhotos"></div>
+    <p class="full muted" id="noteStatus" role="status" hidden></p>
+    <div class="full row end">
+      <button type="button" class="btn" id="noteCancel">Cancel</button>
+      <button class="btn primary" id="noteSave">Save note</button>
+    </div>
+  </form>
+</dialog>
 <div id="toast" role="status"></div>
 
-<script src="vendor/jspdf.umd.min.js"></script>
-<script src="vendor/jspdf.plugin.autotable.min.js"></script>
 <script src="tips.js"></script>
 <script src="lists.js"></script>
 <script src="scenes.js"></script>
+<script src="roadmap.js"></script>
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="backup.js"></script>
+<script src="spending.js"></script>
+
 <script src="app.js"></script>
 </body>
 </html>

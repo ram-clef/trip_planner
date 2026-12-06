@@ -12,11 +12,14 @@ The first screen asks for From, To, dates and who is travelling (Individual, Cou
 Groups get a list per person plus a shared list. Suggested lists are in `lists.js`.
 Nothing is preset: each user enters their own places and dates. Light, Dark and Auto modes are in the Trip tab.
 
+## New trip
+Tap "+ New". You can carry over travellers and checklists (unticked) or start fresh.
+
 ## Themes
 Snow, Hills, Beach, Forest, Desert and City. Artwork is in `scenes.js`, colours and styles in `styles.css`.
 
 ## Updating
-After editing any file, change `VERSION` in `sw.js` (v4 -> v5), then reopen the app twice.
+After editing any file, change `VERSION` in `sw.js` (v5 -> v6), then reopen the app twice.
 
 ## Data
 Stored in the browser's localStorage on each device. It does not sync. Use Trip > Export backup.
