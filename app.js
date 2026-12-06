@@ -7,7 +7,8 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">"
 const GROUPS = {Individual:"🧍", Couple:"🫶", Family:"👨‍👩‍👧", Friends:"🤝", Others:"👥"};
 const AGES = ["Adult","Child","Senior"];
 const THEMES = Object.keys(SCENES);
-const FIELDS = ["title","from","to","start","end","notes","group","sosName","sosPhone","fromCoords","toCoords"];
+const TRIP_STATUSES = ["Live","Upcoming","Completed","Postponed","Cancelled","Unscheduled"];
+const FIELDS = ["title","from","to","start","end","notes","group","sosName","sosPhone","fromCoords","toCoords","status"];
 const emptyTrip = () => Object.fromEntries(FIELDS.map(k => [k, ""]));
 const makeCat = ([name, items], owner = "") => ({id:uid(), name, owner, open:true, items:items.map(([n,q]) => ({id:uid(), name:n, qty:q, done:false}))});
 const blank = () => ({trip:emptyTrip(), theme:"city", members:[], categories:[], journey:[], activities:[], spending:emptySpending()});
@@ -31,6 +32,7 @@ function clean(d) {
   const s = v => typeof v === "string" ? v : "";
   const trip = {};
   for (const k of FIELDS) trip[k] = s(d.trip[k]);
+  if (!TRIP_STATUSES.includes(trip.status) || trip.status === "Unscheduled") trip.status = "";
   if (!GROUPS[trip.group]) trip.group = "";
   const ids = new Map();
   const members = (trip.group && Array.isArray(d.members) ? d.members : []).map(m => {
@@ -46,7 +48,9 @@ function clean(d) {
     const id = uid();
     stopIds.set(n.id, id);
     return {id, ...Object.fromEntries(NOTE_FIELDS.map(k => [k, s(n[k])])),
-    photos:(Array.isArray(n.photos) ? n.photos : []).filter(isPhoto), routeStop:n.routeStop !== false
+    photos:(Array.isArray(n.photos) ? n.photos : []).filter(isPhoto), routeStop:n.routeStop !== false,
+    positionZone:["before","after"].includes(n.positionZone) ? n.positionZone : "between",
+    experiences:Array.isArray(n.experiences) ? n.experiences.map(s).filter(t=>t.trim()) : []
   };});
   const activityNames = new Set();
   const activities = (Array.isArray(d.activities) ? d.activities : []).flatMap(a => {
@@ -95,7 +99,7 @@ const dates = () => [fmt(state.trip.start), fmt(state.trip.end)].filter(Boolean)
 function renderHero() {
   const t = state.trip;
   $("#heroTitle").textContent = t.title || "My Trip";
-  $("#heroRoute").textContent = (t.from || t.to) ? `📍 ${t.from || "—"} → ${t.to || "—"}` : "Add your route in the Trip tab";
+  $("#heroRoute").textContent = (t.from || t.to) ? `📍 ${t.from || "—"} → ${t.to || "—"}` : "Plan your next trip from Home";
   const n = state.members.length;
   $("#heroGroup").textContent = n ? `${GROUPS[t.group]} ${t.group} · ${n} traveller${n > 1 ? "s" : ""}: ${state.members.map(m => m.name).join(", ")}` : "";
   $("#heroDates").textContent = dates() && "📅 " + dates();
@@ -106,7 +110,7 @@ function renderHero() {
     const a = diff(t.start), b = diff(t.end || t.start);
     c = a > 0 ? `⏳ ${a} day${a > 1 ? "s" : ""} to go` : b >= 0 ? "🎉 Trip in progress" : "✔ Trip completed";
   }
-  $("#countdown").textContent = c;
+  $("#countdown").textContent = t.status || c;
   document.title = (t.title || "My Trip") + " · TrailMate";
 }
 function setLook(theme) {
@@ -260,13 +264,37 @@ function syncChips() { $$("[data-filter]").forEach(b => b.classList.toggle("on",
 $$("[data-filter]").forEach(b => b.onclick = () => { filter = b.dataset.filter; syncChips(); renderList(); });
 $("#search").oninput = e => { query = e.target.value.trim().toLowerCase(); renderList(); };
 $("#people").onclick = e => { const b = e.target.closest("[data-person]"); if (b) { person = b.dataset.person; renderList(); } };
-function openTab(name) {
+let currentTab, previousTabs = [], homeSelection = false, profileGroup = "";
+function openTab(name, remember = true, keepTrip = false) {
+  clearAddressSearch();
+  document.body.classList.toggle("profile-inactive", !profileName());
+  const nameRequired = name !== "profile" && !profileName();
+  if (nameRequired) name = "profile";
+  if (remember && currentTab && currentTab !== name) previousTabs.push(currentTab);
+  currentTab = name;
+  $("#pageNavigation").hidden = name !== "profile";
   $("#tab-profile").hidden = name !== "profile";
-  if (name === "trip") { renderOverview(); renderLiveHome(); }
+  if (name === "trip") {
+    if (!keepTrip) {
+      homeSelection = false;
+      if (tripStatus(state.trip,localToday()) !== "Live") {
+        const liveIndex = savedTrips.findIndex(entry=>tripStatus(entry.trip,localToday()) === "Live");
+        if (liveIndex >= 0) activateTrip(liveIndex);
+      }
+    }
+    renderOverview(); renderLiveHome();
+  }
   if (name === "profile") renderProfile();
   $$("[data-tab]").forEach(x => { const on = x.dataset.tab === name; x.setAttribute("aria-selected", on); $("#tab-" + x.dataset.tab).hidden = !on; });
+  if (nameRequired) promptForProfileName();
 }
-$("#headerProfile").onclick = () => { openTab("profile"); $(".tabs").scrollIntoView({block:"start"}); };
+$("#pageBack").onclick = () => {
+  if (!profileName()) return promptForProfileName();
+  if (currentTab === "profile" && profileGroup) { profileGroup = ""; renderProfile(); return; }
+  if (!$("#planner").hidden) $("#planCancel").click();
+  else openTab(previousTabs.pop() || "trip",false);
+};
+$("#headerProfile").onclick = () => { profileGroup = ""; openTab("profile"); $(".tabs").scrollIntoView({block:"start"}); };
 $$("[data-tab]").forEach(b => b.onclick = () => openTab(b.dataset.tab));
 $$("[data-trip-link]").forEach(button => button.onclick = () => {
   const tab = $(`[data-tab="${button.dataset.tripLink}"]`);
@@ -321,29 +349,38 @@ function drawRows() {
   }).join("");
 }
 function openPlanner(mode) {
+  if (!profileName()) { openTab("profile"); return promptForProfileName(); }
+  clearAddressSearch();
   planMode = mode;
   returnTab = $(".tabs [aria-selected='true']")?.dataset.tab || "profile";
   const src = mode === "new" ? emptyTrip() : mode === "carry" ? {...emptyTrip(), from:state.trip.from} : state.trip;
   const first = mode === "first";
   pf.reset();
+  endpointChoices.clear();
   for (const k of ["from","to","start","end","title"]) pf.elements[k].value = src[k];
   pf.elements.theme.value = mode === "new" || (first && !hadData) ? "city" : state.theme;
   pf.elements.end.min = src.start;
   pf.elements.group.value = (mode !== "new" && state.trip.group) || "Individual";
-  draft = mode !== "new" && state.members.length ? state.members.map(m => ({...m})) : [{id:uid(), name:mode === "new" ? "" : state.oldName || "", age:"Adult"}];
+  draft = mode !== "new" && state.members.length ? state.members.map(m => ({...m})) : [{id:uid(), name:profileName().slice(0,40), age:"Adult"}];
+  if (mode === "carry") draft[0].name = profileName().slice(0,40);
   pf.elements.count.value = Math.max(2, draft.length > 1 ? draft.length : 4);
   $("#suggestWrap").hidden = mode === "edit" || mode === "carry";
   $("#planHeading").textContent = mode === "edit" ? "Edit trip details" : "Plan your trip";
   $("#planOk").textContent = mode === "edit" ? "Update my trip page" : mode === "carry" || mode === "new" ? "Create new trip" : "Create my trip page";
-  $("#planCancel").textContent = first ? "Skip for now" : "Cancel";
+  $("#planCancel").textContent = "Back";
+  $("#planDeleteTrip").hidden = mode !== "edit" || !hasTrip(state);
+  $("#planStatusWrap").hidden = mode !== "edit";
+  pf.elements.status.value = mode === "edit" ? state.trip.status || "" : "";
   drawRows(); showPlanner(true); setLook(pf.elements.theme.value); scrollTo(0, $("main").offsetTop - 10);
 }
-function showPlanner(on, tab = "list") {
+function showPlanner(on, tab = "list", keepTrip = false) {
   if (!on) {
+    clearAddressSearch();
     $("#backupDownloads").hidden = true;
     $("#backupJsonDownload").onclick = $("#backupPdfDownload").onclick = null;
   }
   $("#planner").hidden = !on; $(".tabs").hidden = on; $("#exportMenu").hidden = on; $("#startBtn").hidden = on;
+  if (on) $("#pageNavigation").hidden = true;
   $("#headerProfile").hidden = on;
   const newTrip = on && (planMode === "new" || planMode === "carry");
   for (const id of ["heroRoute","heroGroup","heroDates","countdown"]) $("#" + id).hidden = newTrip;
@@ -352,12 +389,12 @@ function showPlanner(on, tab = "list") {
     document.title = "New trip · TrailMate";
   } else if (!on) renderHero();
   if (on) $$("main > section[id^=tab-]").forEach(s => s.hidden = true);
-  else { openTab(tab); setLook(state.theme); }
+  else { openTab(tab,true,keepTrip); setLook(state.theme); }
 }
 pf.addEventListener("input", e => { if (e.target.name === "start") pf.elements.end.min = e.target.value; });
 pf.addEventListener("change", e => { if (e.target.name === "theme") setLook(e.target.value); });
 pf.addEventListener("change", e => { if (e.target.name === "group" || e.target.name === "count") { readRows(); drawRows(); } });
-$("#planCancel").onclick = () => { if (planMode === "first") { state.skipped = true; save(); } showPlanner(false, returnTab); };
+$("#planCancel").onclick = () => { if (planMode === "first") { state.skipped = true; save(); } showPlanner(false, returnTab,true); };
 pf.onsubmit = async e => {
   e.preventDefault(); readRows();
   const v = k => pf.elements[k].value.trim();
@@ -367,8 +404,9 @@ pf.onsubmit = async e => {
   const group = pf.elements.group.value, theme = v("theme"), suggest = pf.elements.suggest.checked;
   const keep = planMode === "new" ? emptyTrip() : state.trip;
   const trip = {sosName:keep.sosName, sosPhone:keep.sosPhone, title:v("title") || `${v("to")} Trip`, from:v("from"), to:v("to"), start:v("start"), end:v("end"), notes:planMode === "new" || planMode === "carry" ? "" : state.trip.notes, group};
-  trip.fromCoords = trip.from === keep.from ? keep.fromCoords : "";
-  trip.toCoords = planMode === "edit" && trip.to === keep.to ? keep.toCoords : "";
+  trip.fromCoords = endpointChoices.get("from") ?? (trip.from === keep.from ? keep.fromCoords : "");
+  trip.toCoords = endpointChoices.get("to") ?? (planMode === "edit" && trip.to === keep.to ? keep.toCoords : "");
+  trip.status = planMode === "edit" && TRIP_STATUSES.includes(v("status")) ? v("status") : "";
   const shared = () => members.length > 1 ? [makeCat(SHARED_LISTS[group])] : [];
   let categories;
   // On a first visit the preloaded list is untouched, so build fresh from the answers.
@@ -400,11 +438,12 @@ pf.onsubmit = async e => {
   if (!save(next, archive)) return;
   state = next;
   person = "all"; filter = "all"; query = ""; $("#search").value = ""; syncChips();
-  renderAll(); showPlanner(false, planMode === "edit" ? returnTab : "trip"); scrollTo(0, 0);
+  renderAll(); showPlanner(false, planMode === "edit" ? returnTab : "trip",planMode === "edit"); scrollTo(0, 0);
   toast(planMode === "edit" ? "Trip details updated" : "Your trip page is ready");
 };
 $("#editGroup").onclick = () => openPlanner("edit");
 function startNewTrip() {
+  if (!profileName()) { openTab("profile"); return promptForProfileName(); }
   const items = state.categories.reduce((n, c) => n + c.items.length, 0), people = state.members.length;
   // Nothing to carry over yet, so go straight to a blank form.
   if (!hasTrip(state)) return openPlanner("new");
@@ -421,28 +460,64 @@ function hasTrip(entry) {
     entry.spending.limit || entry.spending.expenses.length || Object.values(entry.trip).some(Boolean);
 }
 function tripStatus(trip, today) {
+  if (TRIP_STATUSES.includes(trip.status)) return trip.status;
   if ((trip.start || trip.end) > today) return "Upcoming";
   if ((trip.end || trip.start) && (trip.end || trip.start) < today) return "Completed";
   return trip.start || trip.end ? "Live" : "Unscheduled";
 }
 const profileForm = $("#profileForm"), profileKey = "trailmate.profile";
+const profileSignedOutKey = "trailmate.profile.signedOut";
+function promptForProfileName() {
+  toast("Enter your name and select Save profile to continue.");
+  profileForm.elements.displayName.focus();
+}
+function profileName() {
+  try {
+    if (localStorage.getItem(profileSignedOutKey)) return "";
+    return (JSON.parse(localStorage.getItem(profileKey) || "{}").displayName ??
+      localStorage.getItem("trailmate.profile.name") ?? "").trim();
+  } catch (_) { return ""; }
+}
 function localToday() {
   const now = new Date();
   return [now.getFullYear(),now.getMonth()+1,now.getDate()].map(n=>String(n).padStart(2,"0")).join("-");
 }
 function tripSummary(t) {
-  return `<strong>${esc(t.title || t.to || "Untitled trip")}</strong><div class="muted">
-    ${[t.from,t.to].filter(Boolean).map(esc).join(" → ")} ${[t.start,t.end].filter(Boolean).map(d=>esc(fmt(d))).join(" – ")}</div>`;
+  return `<strong>${esc(t.title || t.to || "Untitled trip")}</strong><span class="muted trip-summary-route">
+    ${[t.from,t.to].filter(Boolean).map(esc).join(" → ")} ${[t.start,t.end].filter(Boolean).map(d=>esc(fmt(d))).join(" – ")}</span>`;
+}
+function statusTile(label,count,interactive = false) {
+  const tag = interactive ? "button" : "div";
+  const action = interactive ? ` type="button" data-trip-group="${label}"` : "";
+  return `<${tag} class="status-tile" data-status-tone="${label}"${action}><span class="status-label">${label}</span><span class="trip-count">${count}</span></${tag}>`;
 }
 function renderLiveHome() {
   const today = localToday(), box = $("#liveHome");
-  const live = [...savedTrips,state].flatMap((entry,i)=>tripStatus(entry.trip,today) === "Live" ?
-    [`<div class="row between"><div>${tripSummary(entry.trip)}</div>${i === savedTrips.length ?
-      '<span class="muted">Open now</span>' : `<button type="button" class="btn" data-open-trip="${i}">Open live trip</button>`}</div>`] : []);
-  box.hidden = !live.length;
-  box.innerHTML = live.length ? '<h2>Live trips</h2>' + live.join("") : "";
+  const active = hasTrip(state);
+  const trips = [...savedTrips,...(active ? [state] : [])];
+  const counts = Object.fromEntries(TRIP_STATUSES.map(status=>[status,0]));
+  trips.forEach(entry=>counts[tripStatus(entry.trip,today)]++);
+  const showDetails = active && (homeSelection || tripStatus(state.trip,today) === "Live");
+  $("#selectedTripPanels").hidden = !showDetails;
+  $("#homeTripSummary").innerHTML = active ? tripSummary(state.trip) : "";
+  box.innerHTML = `<div class="row between"><h2>Trip dashboard</h2><button type="button" class="btn primary" data-add-trip>Add new trip</button></div>
+    ${trips.length ? `<div class="trip-stats status-grid">${Object.entries(counts).map(([label,count])=>statusTile(label,count)).join("")}</div>
+    <label class="home-trip-picker">Select a trip<select id="homeTripPicker"><option value="">Choose a trip</option>${trips.map((entry,index)=>
+      `<option value="${index}" ${showDetails && index === savedTrips.length ? "selected" : ""}>${esc(entry.trip.title || entry.trip.to || "Untitled trip")} · ${tripStatus(entry.trip,today)}</option>`).join("")}</select></label>` :
+      '<p class="muted">No trips yet. Add a trip to choose a theme, route, dates, and travellers.</p>'}`;
 }
+$("#liveHome").addEventListener("change",event=>{
+  if (event.target.id !== "homeTripPicker") return;
+  if (!event.target.value) { openTab("trip",false); return; }
+  showSelectedTrip(Number(event.target.value));
+});
 function renderProfile() {
+  const signedOut = !profileName();
+  $("#signOutProfile").hidden = signedOut;
+  $("#profileTripLibrary").hidden = signedOut || !!profileGroup;
+  $("#profileTripList").hidden = signedOut || !profileGroup;
+  $("#tab-profile").classList.toggle("show-trip-group",!signedOut && !!profileGroup);
+  if (signedOut) { profileForm.reset(); return; }
   try {
     const profile = JSON.parse(localStorage.getItem(profileKey) || "{}");
     profile.displayName ??= localStorage.getItem("trailmate.profile.name") || "";
@@ -452,48 +527,95 @@ function renderProfile() {
 }
 function renderTripHistory() {
   const today = localToday();
-  const groups = {"Live":[],"Upcoming":[],"Completed":[],"Unscheduled":[]};
+  const groups = Object.fromEntries(TRIP_STATUSES.map(status=>[status,[]]));
   [...savedTrips,state].forEach((entry,index) => {
     const active = index === savedTrips.length;
     if (active && !hasTrip(entry)) return;
     const t = entry.trip;
-    groups[tripStatus(t,today)].push(`<li class="row between"><div>${tripSummary(t)}</div>
-      <button type="button" class="btn" data-open-trip="${index}">${active ? "View open trip" : "Open trip"}</button></li>`);
+    groups[tripStatus(t,today)].push(`<li class="row between">
+      <button type="button" class="trip-history-link" data-open-trip="${index}">${tripSummary(t)}${active ? '<span class="muted">Open now</span>' : ""}</button>
+      <button type="button" class="btn danger" data-delete-trip="${index}" aria-label="Delete ${esc(t.title || t.to || "untitled trip")}">Delete</button></li>`);
   });
-  $("#profileStats").innerHTML = ["Live","Upcoming","Completed"].map(label =>
-    `<button type="button" class="btn stat" data-history="${label}"><small>${label === "Upcoming" ? "Next trips" : label}</small><strong>${groups[label].length}</strong></button>`).join("");
-  const filter = $("#historyFilter").value;
-  $("#myTrips").innerHTML = Object.entries(groups).filter(([label])=>!filter || label === filter).map(([label,items]) =>
-    `<section><h3>${label}</h3>${items.length ? `<ul>${items.join("")}</ul>` : '<p class="muted">No trips</p>'}</section>`).join("");
+  $("#myTrips").innerHTML = Object.entries(groups).map(([label,items])=>statusTile(label,items.length,true)).join("");
+  $("#profileTripListTitle").textContent = profileGroup ? profileGroup + " trips" : "";
+  $("#profileTripRows").innerHTML = profileGroup ? groups[profileGroup].join("") || '<li>No trips</li>' : "";
 }
-$("#historyFilter").onchange = renderTripHistory;
-$("#profileStats").onclick = event => {
-  const filter = event.target.closest("[data-history]");
-  if (filter) { $("#historyFilter").value = filter.dataset.history; renderTripHistory(); }
-};
 $("#profileNewTrip").onclick = startNewTrip;
 profileForm.onsubmit = event => {
   event.preventDefault();
   try {
     const profile = Object.fromEntries([...new FormData(profileForm)].map(([key,value])=>[key,value.trim()]));
-    localStorage.setItem(profileKey,JSON.stringify(profile)); toast("Profile saved");
+    if (!profile.displayName) return promptForProfileName();
+    const firstName = !profileName();
+    const previous = JSON.parse(localStorage.getItem(profileKey) || "{}");
+    const resuming = localStorage.getItem(profileSignedOutKey) && previous.displayName === profile.displayName;
+    localStorage.setItem(profileKey,JSON.stringify(resuming ? previous : profile));
+    localStorage.removeItem(profileSignedOutKey);
+    toast("Profile saved");
+    if (firstName) { openTab("trip"); scrollTo(0,0); }
   }
   catch (_) { toast("Could not save profile"); }
 };
-$("#myTrips").onclick = $("#liveHome").onclick = event => {
+$("#signOutProfile").onclick = () => {
+  try { localStorage.setItem(profileSignedOutKey,"1"); }
+  catch (_) { toast("Could not sign out"); return; }
+  previousTabs = [];
+  showPlanner(false,"profile");
+  toast("Signed out on this device.");
+  profileForm.elements.displayName.focus();
+};
+async function deleteTrip(index) {
+  const active = index === savedTrips.length;
+  const entry = active ? state : savedTrips[index];
+  if (!entry || (active && !hasTrip(entry))) return;
+  const title = entry.trip.title || entry.trip.to || "Untitled trip";
+  const confirmed = await ask("Delete trip?", [], "Delete trip",
+    `Permanently delete “${title}” and its itinerary, photos, packing lists, activities, and expenses from this device?`);
+  if (!confirmed) return;
+  if ((active ? state : savedTrips[index]) !== entry || (active && index !== savedTrips.length)) {
+    toast("The trip list changed. Please try again.");
+    return;
+  }
+  const next = active ? blank() : state;
+  const remaining = active ? savedTrips : savedTrips.filter((_,i)=>i !== index);
+  if (!save(next,remaining)) return;
+  state = next;
+  person = "all"; filter = "all"; query = ""; $("#search").value = ""; syncChips();
+  renderAll();
+  if (!$("#planner").hidden) showPlanner(false,"trip");
+  else openTab(currentTab === "profile" ? "profile" : "trip",false);
+  toast("Trip deleted");
+}
+$("#deleteCurrentTrip").onclick = () => deleteTrip(savedTrips.length);
+$("#planDeleteTrip").onclick = () => deleteTrip(savedTrips.length);
+$("#myTrips").onclick = $("#profileTripRows").onclick = $("#liveHome").onclick = event => {
+  const group = event.target.closest("[data-trip-group]");
+  if (group) { profileGroup = group.dataset.tripGroup; renderProfile(); $("#profileTripListTitle").scrollIntoView({block:"nearest"}); return; }
+  const remove = event.target.closest("[data-delete-trip]");
+  if (remove) return deleteTrip(Number(remove.dataset.deleteTrip));
+  if (event.target.closest("[data-add-trip]")) return startNewTrip();
   const button = event.target.closest("[data-open-trip]");
   if (!button) return;
-  const index = Number(button.dataset.openTrip);
-  if (index === savedTrips.length) { openTab("trip"); scrollTo(0,0); return; }
-  if (!savedTrips[index]) return;
+  showSelectedTrip(Number(button.dataset.openTrip));
+};
+function activateTrip(index) {
+  if (index === savedTrips.length) return hasTrip(state);
+  if (!savedTrips[index]) return false;
   const next = clean(savedTrips[index]);
   const remaining = savedTrips.filter((_,i)=>i !== index);
   if (hasTrip(state)) remaining.push(state);
-  if (!save(next, remaining)) return;
+  if (!save(next, remaining)) return false;
   state = next;
   person = "all"; filter = "all"; query = ""; $("#search").value = ""; syncChips();
-  renderAll(); showPlanner(false,"trip"); scrollTo(0,0);
-};
+  renderAll();
+  return true;
+}
+function showSelectedTrip(index) {
+  if (!activateTrip(index)) return;
+  homeSelection = true;
+  openTab("trip",true,true);
+  scrollTo(0,0);
+}
 
 const newTripDialog = $("#newDlg");
 const newTripForm = newTripDialog.querySelector("form");
@@ -540,12 +662,17 @@ const noteDialog = $("#noteDialog"), noteForm = $("#noteForm");
 let editingNote, draftPhotos, locationRequest = 0;
 const addressResults = $("#addressResults"), addressStatus = $("#addressStatus");
 const addressCache = new Map();
+const endpointChoices = new Map(), endpointWidgets = [];
 let addressTimer, addressRequest;
 function clearAddressSearch() {
   clearTimeout(addressTimer);
   addressRequest?.abort();
   addressResults.replaceChildren();
   addressResults.hidden = addressStatus.hidden = $("#addressCredits").hidden = true;
+  for (const widget of endpointWidgets) {
+    widget.list.replaceChildren();
+    widget.list.hidden = widget.status.hidden = true;
+  }
 }
 noteDialog.addEventListener("close", clearAddressSearch);
 noteForm.elements.location.addEventListener("input", () => {
@@ -554,12 +681,47 @@ noteForm.elements.location.addEventListener("input", () => {
   if (query.length < 3) return;
   addressTimer = setTimeout(() => searchAddresses(query), 500);
 });
-async function searchAddresses(query) {
+for (const form of [pf,$("#tripForm")]) {
+  for (const key of ["from","to"]) {
+    const input = form.elements[key];
+    input.maxLength = 250;
+    input.autocomplete = "off";
+    const status = document.createElement("span"), list = document.createElement("ul");
+    status.className = "muted"; status.setAttribute("role","status");
+    list.className = "address-results";
+    list.setAttribute("aria-label","Suggested " + (key === "from" ? "departure places" : "destinations"));
+    status.hidden = list.hidden = true;
+    input.after(status,list);
+    const widget = {status,list};
+    endpointWidgets.push(widget);
+    input.addEventListener("input", () => {
+      clearAddressSearch();
+      if (form === pf) endpointChoices.set(key,"");
+      else { form.elements[key + "Coords"].value = ""; state.trip[key + "Coords"] = ""; }
+      const query = input.value.trim();
+      if (query.length < 3) return;
+      addressTimer = setTimeout(()=>searchAddresses(query,widget,(address,lat,lon) => {
+        input.value = address;
+        const coords = lat.toFixed(6) + ", " + lon.toFixed(6);
+        if (form === pf) endpointChoices.set(key,coords);
+        else {
+          state.trip[key] = address;
+          state.trip[key + "Coords"] = coords;
+          form.elements[key + "Coords"].value = coords;
+          save(); renderHero(); renderJourney(); renderActivities(); renderLiveHome();
+        }
+        clearAddressSearch();
+        input.focus();
+      }),500);
+    });
+  }
+}
+async function searchAddresses(query, target = {status:addressStatus,list:addressResults}, pick) {
   const controller = new AbortController();
   addressRequest = controller;
   const timeout = setTimeout(() => controller.abort("timeout"), 8000);
-  addressStatus.hidden = false;
-  addressStatus.textContent = "Searching for places…";
+  target.status.hidden = false;
+  target.status.textContent = "Searching for places…";
   try {
     const key = query.toLowerCase();
     let matches = addressCache.get(key);
@@ -585,6 +747,7 @@ async function searchAddresses(query) {
       button.type = "button";
       button.textContent = address;
       button.onclick = () => {
+        if (pick) { pick(address,lat,lon); return; }
         locationRequest++;
         noteForm.elements.location.value = address;
         noteForm.elements.latitude.value = lat.toFixed(6);
@@ -596,37 +759,49 @@ async function searchAddresses(query) {
         noteForm.elements.location.focus();
       };
       item.append(button);
-      addressResults.append(item);
+      target.list.append(item);
     }
-    addressResults.hidden = !seen.size;
-    $("#addressCredits").hidden = !seen.size;
-    addressStatus.hidden = !!seen.size;
-    addressStatus.textContent = "No matching places. Try adding the city or state, or enter the address manually.";
+    target.list.hidden = !seen.size;
+    if (!pick) $("#addressCredits").hidden = !seen.size;
+    target.status.hidden = !!seen.size;
+    target.status.textContent = "No matching places. Try adding the city or state, or enter the address manually.";
+    if (pick && seen.size) {
+      const credit = document.createElement("li"), link = document.createElement("a");
+      link.href = "https://www.openstreetmap.org/copyright"; link.textContent = "© OpenStreetMap contributors · Photon";
+      link.target = "_blank"; link.rel = "noopener"; credit.append(link); target.list.append(credit);
+    }
   } catch (_) {
     if (controller.signal.aborted && controller.signal.reason !== "timeout") return;
-    addressStatus.textContent = "Address search is unavailable. You can still enter an address manually.";
+    target.status.textContent = "Address search is unavailable. You can still enter an address manually.";
   } finally { clearTimeout(timeout); }
 }
 const photo = (src, alt, lazy = true) => `<img src="${esc(src)}" alt="${esc(alt)}"${lazy ? ' loading="lazy"' : ""}>`;
-const journeyEntries = () => state.journey;
-function journeyRoute(includeNotes = true, includeEndpoints = true) {
+function journeyRoute(includeNotes = true, includeEndpoints = true, notes = state.journey) {
   const {from, to, fromCoords, toCoords} = state.trip;
   const endpoint = (kind, place, value = "") => {
     const [latitude, longitude] = value.split(",").map(part => part.trim());
     return {kind, place, date:kind === "start" ? state.trip.start : state.trip.end, photos:[], latitude, longitude};
   };
+  const zone = key => includeNotes ? notes.filter(note => (note.positionZone || "between") === key) : [];
   return [
+    ...zone("before"),
     ...(includeEndpoints && from ? [endpoint("start", from, fromCoords)] : []),
-    ...(includeNotes ? journeyEntries() : []),
-    ...(includeEndpoints && to ? [endpoint("end", to, toCoords)] : [])
+    ...zone("between"),
+    ...(includeEndpoints && to ? [endpoint("end", to, toCoords)] : []),
+    ...zone("after")
   ];
 }
 function noteContent(n, lazy) {
   const coords = routeCoordinates(n) ? `Lat ${n.latitude}, Lon ${n.longitude}` : "";
   const details = [n.date && fmt(n.date), n.time, n.location, coords].filter(Boolean).map(esc).join(" · ");
+  const experiences = stopExperiences(n);
   return `${details ? `<p class="muted">${details}</p>` : ""}
-    ${n.description ? `<p class="note-description">${esc(n.description)}</p>` : ""}
-    ${n.photos.length ? `<div class="note-photos">${n.photos.map((src, i) => photo(src, `${n.place}, photo ${i + 1}`, lazy)).join("")}</div>` : ""}`;
+    ${experiences.length ? `<div class="stop-experiences">${experiences.map((entry,i)=>`<div class="stop-experience">
+      ${experiences.length > 1 ? `<strong>Experience ${i + 1}</strong>` : ""}<p class="note-description">${esc(entry)}</p></div>`).join("")}</div>` : ""}
+    ${n.photos.length ? `<div class="note-photos">${n.photos.map((src, i) => `<figure>${photo(src, `${n.place}, photo ${i + 1}`, lazy)}</figure>`).join("")}</div>` : ""}`;
+}
+function stopExperiences(stop) {
+  return [stop.description,...(stop.experiences || [])].filter(entry=>typeof entry === "string" && entry.trim());
 }
 function routeMarkup(stops, interactive) {
   const panels = [];
@@ -639,20 +814,26 @@ function routeLinks(stops) {
 }
 function routeList(stops, inApp = false) {
   return `<ol class="route-list">${stops.map((n, i) => `
-    <li><details id="route-stop-${i + 1}" ${n.id && inApp ? `data-note="${n.id}"` : ""}>
+    <li><details id="route-stop-${i + 1}" ${inApp ? `data-route-index="${i}"` : ""}>
       <summary><span class="stop-number">${i + 1}</span>${esc(n.place)}${n.kind ? ` · ${n.kind === "start" ? "Departure" : "Destination"}` : ""}</summary>
       ${noteContent(n, inApp)}
       <div class="route-location row">
         <a class="btn" href="${esc(mapSearch(n))}" target="_blank" rel="noopener">View place in Google Maps</a>
-        ${inApp && n.id ? '<button class="btn" data-note-action="edit">Edit or move</button><button class="btn" data-note-action="insert">Add next stop</button><button class="btn" data-note-action="delete">Delete</button>' : ""}
+        ${inApp ? '<button class="btn" data-note-action="before">Add stop before</button><button class="btn" data-note-action="after">Add stop after</button>' : ""}
+        ${inApp && n.id ? '<button class="btn" data-note-action="edit">Edit or move</button><button class="btn" data-note-action="delete">Delete</button>' : ""}
       </div>
     </details></li>`).join("")}</ol>`;
 }
+let mapOffset = 0;
+function renderJourneyMap(stops) {
+  $("#journeyRoadmap").innerHTML = geographicMap(stops,mapOffset) || (stops.length ?
+    '<p class="map-hint">Add coordinates to your stops to see them on the map. You can also open the named stops in Google Maps.</p>' + routeMarkup(stops, true) : "");
+}
 function renderJourney() {
   const stops = journeyRoute();
+  mapOffset = 0;
   $("#exportMemories").hidden = !state.journey.length;
-  $("#journeyRoadmap").innerHTML = geographicMap(stops) || (stops.length ?
-    '<p class="map-hint">Add coordinates to your stops to see them on the map. You can also open the named stops in Google Maps.</p>' + routeMarkup(stops, true) : "");
+  renderJourneyMap(stops);
   $("#journeyActions").innerHTML = routeLinks(stops) + (stops.length ? '<button class="btn" id="downloadRoadmap">Export roadmap (SVG)</button>' : "");
   if (geographicRoute(stops).features.length) $("#journeyActions").insertAdjacentHTML("beforeend", '<button class="btn" id="downloadMap">Export map coordinates (GeoJSON)</button>');
   $("#journeyNotes").innerHTML = stops.length ? routeList(stops, true) : '<p class="muted">Add a stop to start your journey.</p>';
@@ -661,6 +842,14 @@ const routeStyles = document.createElement("style");
 routeStyles.textContent = ROUTE_STYLES;
 document.head.append(routeStyles);
 bindRoadmap($("#journeyRoadmap"));
+$("#journeyRoadmap").addEventListener("click",event => {
+  const button = event.target.closest("[data-map-zoom]");
+  if (!button) return;
+  if (button.dataset.mapZoom === "reset") mapOffset = 0;
+  else mapOffset += Number(button.dataset.mapZoom);
+  renderJourneyMap(journeyRoute());
+  $(`[data-map-zoom="${button.dataset.mapZoom}"]:not([disabled])`)?.focus({preventScroll:true});
+});
 $("#journeyActions").onclick = e => {
   if (e.target.id === "downloadRoadmap") {
     download(new Blob([routeDrawing(journeyRoute(), false, 0, undefined, state.theme)], {type:"image/svg+xml;charset=utf-8"}), fileBase() + "-roadmap.svg");
@@ -676,18 +865,45 @@ function openNote(note, insertAt) {
   draftPhotos = [...(note?.photos || [])];
   $("#noteHeading").textContent = note ? "Edit journey note" : "Add journey note";
   noteForm.reset();
-  const others = state.journey.filter(n => n !== note);
+  const others = journeyRoute(true,true,state.journey.filter(n => n !== note));
+  const current = note ? journeyRoute().indexOf(note) : others.findIndex(n => n.kind === "end");
   noteForm.elements.position.innerHTML = Array.from({length:others.length + 1}, (_,i) =>
-    `<option value="${i}">${i + 1} · ${i ? "After " + esc(others[i - 1].place) : "First stop"}</option>`).join("");
-  noteForm.elements.position.value = String(insertAt ?? (note ? state.journey.indexOf(note) : others.length));
+    `<option value="${i}">${[i ? "After " + esc(others[i - 1].place) : "", i < others.length ? "Before " + esc(others[i].place) : ""].filter(Boolean).join(" · ") || "First stop"}</option>`).join("");
+  noteForm.elements.position.value = String(insertAt ?? (current < 0 ? others.length : current));
   noteForm.elements.routeStop.checked = note?.routeStop !== false;
   for (const field of NOTE_FIELDS) noteForm.elements[field].value = note?.[field] || "";
+  $("#extraExperiences").replaceChildren();
+  (note?.experiences || []).forEach(addExperienceField);
+  setNoteClock();
   $("#noteStatus").hidden = true;
   $("#locationStatus").textContent = "";
   renderNotePhotos();
   noteDialog.showModal();
-  if (!note) locateNote();
 }
+function renumberExperiences() {
+  [...$("#extraExperiences").children].forEach((row,i)=>row.querySelector("label span").textContent = "Experience " + (i + 2));
+}
+function addExperienceField(text = "") {
+  const row = document.createElement("div");
+  row.className = "experience-field";
+  row.innerHTML = '<label><span></span><textarea rows="3" maxlength="3000"></textarea></label><button type="button" class="btn">Remove experience</button>';
+  const field = row.querySelector("textarea");
+  field.value = text;
+  row.querySelector("button").onclick = () => { row.remove(); renumberExperiences(); $("#addExperience").focus(); };
+  $("#extraExperiences").append(row);
+  renumberExperiences();
+  return field;
+}
+$("#addExperience").onclick = () => addExperienceField().focus();
+function setNoteClock() {
+  const useNow = noteForm.elements.useNow.checked;
+  noteForm.elements.date.readOnly = noteForm.elements.time.readOnly = useNow;
+  if (!useNow) return;
+  const time = new Date();
+  noteForm.elements.date.value = localToday();
+  noteForm.elements.time.value = [time.getHours(),time.getMinutes()].map(n=>String(n).padStart(2,"0")).join(":");
+}
+noteForm.elements.useNow.onchange = setNoteClock;
 function locateNote() {
   const status = $("#locationStatus");
   const request = ++locationRequest;
@@ -818,9 +1034,14 @@ noteForm.onsubmit = e => {
     status.textContent = "This note changed in another tab. Close and reopen it to edit.";
     return;
   }
-  const note = {id:editingNote?.id || uid(), ...fields, photos:draftPhotos, routeStop:noteForm.elements.routeStop.checked};
-  const journey = state.journey.filter(n => n !== editingNote);
-  journey.splice(Number(noteForm.elements.position.value), 0, note);
+  const route = journeyRoute(true,true,state.journey.filter(n => n !== editingNote));
+  const index = Math.min(Number(noteForm.elements.position.value),route.length);
+  const start = route.findIndex(n=>n.kind === "start"), end = route.findIndex(n=>n.kind === "end");
+  const positionZone = start >= index ? "before" : end >= 0 && index > end ? "after" : "between";
+  const experiences = $$("#extraExperiences textarea").map(field=>field.value.trim()).filter(Boolean);
+  const note = {id:editingNote?.id || uid(), ...fields, experiences, photos:draftPhotos, positionZone, routeStop:noteForm.elements.routeStop.checked};
+  route.splice(index,0,note);
+  const journey = route.filter(n=>!n.kind);
   const next = {...state, journey, manualOrder:true};
   if (!save(next)) { status.textContent = "Could not save. Try removing some photos or check browser storage."; return; }
   state = next;
@@ -831,10 +1052,12 @@ noteForm.onsubmit = e => {
 $("#journeyNotes").onclick = async e => {
   const button = e.target.closest("[data-note-action]");
   if (!button) return;
-  const note = state.journey.find(n => n.id === button.closest("[data-note]").dataset.note);
+  const index = Number(button.closest("[data-route-index]").dataset.routeIndex);
+  const note = journeyRoute()[index];
   if (!note) return;
+  if (button.dataset.noteAction === "before") return openNote(undefined,index);
+  if (button.dataset.noteAction === "after") return openNote(undefined,index + 1);
   if (button.dataset.noteAction === "edit") return openNote(note);
-  if (button.dataset.noteAction === "insert") return openNote(undefined, state.journey.indexOf(note) + 1);
   if (!await ask("Delete journey note?", [], "Delete", note.place)) return;
   const next = {...state, journey:state.journey.filter(n => n !== note),
     activities:state.activities.map(a => a.placeId === note.id ? {...a, placeId:""} : a)};
@@ -962,7 +1185,9 @@ function buildTripPage({details:includeDetails = false, checklist:includeCheckli
   .activity-description{white-space:pre-wrap}.activity-links{padding-left:1.15rem}
   .activity-state{font-size:.85rem;font-weight:650;color:${accent};margin:0}
   a{color:${accent}}
-  .note-description,dd{white-space:pre-wrap}.note-photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:.75rem}
+  .note-description,dd{white-space:pre-wrap;overflow-wrap:anywhere}.note-photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:.75rem}
+  .note-photos figure{margin:0;min-width:0}.stop-experience{padding:.55rem .75rem;border-inline-start:3px solid ${accent};margin-block:.6rem;background:${paper};overflow-wrap:anywhere}
+  .stop-experience p{margin:.2rem 0}
   img{display:block;width:100%;height:auto;border-radius:6px}dt{font-weight:bold}dd{margin:0 0 .65rem}
   table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:.45rem;border-bottom:1px solid #d2dbd4}
   button{justify-self:start;font:inherit;padding:.55rem .9rem;cursor:pointer;border:0;border-radius:8px;background:${accent};color:white}
@@ -1060,7 +1285,30 @@ try {
   firstVisit = !localStorage.getItem("trailmate.visited");
   localStorage.setItem("trailmate.visited","1");
 } catch (_) {}
-openTab(firstVisit ? "profile" : "trip");
+openTab(firstVisit || !profileName() ? "profile" : "trip");
+if (!profileName()) profileForm.elements.displayName.focus({preventScroll:true});
+
+function addCardToggles() {
+  for (const card of $$("main .card:not(details), footer .card:not(details)")) {
+    if (card.querySelector(":scope > .card-toggle")) continue;
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "card-toggle";
+    const heading = card.querySelector("h2,h3,strong,legend")?.textContent.trim();
+    function updateToggle(collapsed) {
+      toggle.textContent = collapsed ? "⌄" : "⌃";
+      toggle.setAttribute("aria-label", (collapsed ? "Expand" : "Collapse") + (heading ? " " + heading : " card"));
+      toggle.setAttribute("aria-expanded",String(!collapsed));
+    }
+    updateToggle(card.classList.contains("card-collapsed"));
+    toggle.onclick = () => updateToggle(card.classList.toggle("card-collapsed"));
+    card.classList.add("has-card-toggle");
+    card.append(toggle);
+  }
+}
+const cardObserver = new MutationObserver(addCardToggles);
+cardObserver.observe($("main"),{childList:true,subtree:true});
+addCardToggles();
 
 const hero = $(".hero");
 const pointerMotion = matchMedia("(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)");

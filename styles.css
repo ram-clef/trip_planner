@@ -271,11 +271,23 @@ footer.wrap::before{
  var(--theme-photo) center 72%/cover no-repeat;opacity:.30;border-radius:18px
 }
 @media(max-width:420px){main.wrap>.tabs button{font-size:.72rem;white-space:normal;line-height:1.15}}
-#liveHome{border-inline-start:4px solid var(--p)}
+.trip-dashboard{border-inline-start:4px solid var(--p)}
+.trip-dashboard .status-grid{margin-block-start:12px}
+.status-grid button.status-tile{cursor:pointer}
+.status-grid button.status-tile:hover{border-color:var(--p)}
 #profileForm{margin:12px 0;align-items:end}
-#myTrips ul{list-style:none;padding:0;margin:0}
-#myTrips li{border-bottom:1px solid var(--line);padding:9px 0;overflow-wrap:anywhere}
-#myTrips section{margin:12px 0}
+#myTrips{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;margin-block-start:12px}
+#myTrips .trip-status-card{margin:0}
+#myTrips summary{cursor:pointer;padding-block:7px}
+#myTrips summary .trip-count{float:inline-end}
+.trip-history-link{flex:1;min-width:0;text-align:start;background:none;border:0;color:var(--text);font:inherit;padding:4px 0;cursor:pointer;overflow-wrap:anywhere}
+.trip-history-link:hover strong{text-decoration:underline}
+.trip-history-link .muted{font-size:.86em}
+.trip-summary-route{display:block}
+#myTrips ol{list-style:none;padding:0;margin:0;counter-reset:trip-row}
+#myTrips li{border-top:1px solid var(--line);padding:9px 0 9px 25px;overflow-wrap:anywhere;position:relative;counter-increment:trip-row}
+#myTrips li::before{content:counter(trip-row) ".";position:absolute;inset-inline-start:0;top:9px;color:var(--muted)}
+.trip-count{display:inline-grid;place-items:center;min-width:1.6em;padding:0 .3em;margin-inline-start:4px;border-radius:999px;background:var(--p);color:var(--on);font-size:.8em}
 .address-results{list-style:none;margin:6px 0;padding:0;border:1px solid var(--line);border-radius:10px;max-height:205px;overflow:auto}
 .address-results button{display:block;width:100%;padding:10px 12px;text-align:left;font:inherit;color:var(--text);background:var(--card);border:0;cursor:pointer}
 .address-results li+li{border-top:1px solid var(--line)}
@@ -417,3 +429,57 @@ body[data-mode=dark]{
 footer.wrap::before{
  background:linear-gradient(180deg,var(--gradient-b),transparent 72%),var(--photo-light),var(--theme-photo) center 72%/cover no-repeat;
 }
+.page-navigation{margin-block:10px 6px}
+.has-card-toggle{position:relative;padding-inline-end:54px;min-height:56px}
+.card-toggle{position:absolute;top:8px;right:8px;display:grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid var(--line);border-radius:8px;color:var(--text);background:var(--card);font:600 1.25rem/1 system-ui;cursor:pointer}
+.dashboard-group ul{list-style:none;padding:0;margin:0}
+.dashboard-group li{padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.card-collapsed > :not(.card-toggle):not(h2):not(h3):not(:has(> h2,> h3)){display:none!important}
+.card-collapsed > :has(> h2,> h3) > :not(h2):not(h3){display:none!important}
+#themeTiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+#themeTiles .tile{width:100%}
+.profile-inactive .hero-content,.profile-inactive #exportMenu{display:none!important}
+.row{column-gap:10px;row-gap:10px}
+.card>.row + .row,.card>.row + .btn,.card>label + .btn{margin-block-start:10px}
+.trip-form-actions{padding-block-start:10px;border-top:1px solid var(--line)}
+.trip-form-actions #planDeleteTrip{margin-inline-end:auto}
+@media(max-width:540px){
+ .trip-form-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .trip-form-actions #planDeleteTrip{grid-column:1/-1;justify-self:start}
+ .trip-form-actions .btn{min-height:44px}
+}
+.map-controls{padding:8px 10px;background:var(--card);justify-content:flex-end;gap:6px}
+.map-controls .btn{min-height:40px;margin:0}
+.journey-layout>* , .route-list li, .route-list details{min-width:0;overflow-wrap:anywhere}
+.stop-experience{min-width:0;margin-block:8px;padding:8px 10px;border-inline-start:3px solid var(--p);border-radius:6px;background:var(--bg)}
+.stop-experience .note-description{margin:0;overflow-wrap:anywhere;word-break:break-word}
+.note-photos figure{margin:0;min-width:0}
+.experience-editor label,.experience-editor textarea{display:block;width:100%}
+.experience-field{padding-block:8px;border-top:1px solid var(--line)}
+.experience-field button,.experience-editor > button{margin-block-start:8px}
+.home-trip-picker{margin-block-start:14px}
+.home-trip-picker select{width:100%}
+#myTrips .trip-status-card{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px}
+#tab-profile.show-trip-group > :first-child,#tab-profile.show-trip-group > [aria-labelledby="appearanceHeading"]{display:none}
+#profileTripRows{padding-inline-start:1.65rem}
+#profileTripRows li{display:list-item;padding-block:8px;border-top:1px solid var(--line)}
+#profileTripRows .trip-history-link{display:inline-block;max-width:75%;vertical-align:middle}
+#profileTripRows .danger{margin-inline-start:8px}
+#myTrips,.status-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.status-tile,#myTrips .trip-status-card{
+ position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;
+ gap:8px;min-height:106px;padding:13px 16px;text-align:start;border:1px solid var(--line);border-radius:15px;
+ background:linear-gradient(145deg,color-mix(in srgb,var(--card) 80%,var(--status-tint)),var(--card) 78%);color:var(--text);
+}
+.status-tile{--status-tint:#a2adc1}
+[data-status-tone=Live]{--status-tint:#6fc9ae}
+[data-status-tone=Upcoming]{--status-tint:#89aefa}
+[data-status-tone=Completed]{--status-tint:#b5a0f3}
+[data-status-tone=Postponed]{--status-tint:#efbd68}
+[data-status-tone=Cancelled]{--status-tint:#e998a5}
+.status-label{font-family:"Aptos","Segoe UI",system-ui,sans-serif;font-size:.88rem;font-weight:500;letter-spacing:.01em}
+.status-tile .trip-count{display:block;min-width:0;padding:0;margin:0;border-radius:0;background:none;color:var(--text);
+ font:400 clamp(1.9rem,4.5vw,2.8rem)/.95 Georgia,serif;font-variant-numeric:lining-nums tabular-nums}
+.status-arrow{position:absolute;right:12px;bottom:12px;color:var(--muted);font-size:.85rem;font-weight:400}
+#myTrips .trip-status-card:hover{border-color:color-mix(in srgb,var(--status-tint),var(--line) 38%)}
+@media(max-width:540px){#myTrips,.status-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}

@@ -53,6 +53,9 @@ document.body.dataset.mode=m==="light"||m==="dark"?m:(matchMedia("(prefers-color
 </header>
 
 <main class="wrap">
+  <div class="row page-navigation" id="pageNavigation" hidden>
+    <button type="button" class="btn" id="pageBack">← Back</button>
+  </div>
   <section id="planner" hidden>
     <aside class="card" id="backupDownloads" hidden>
       <h3>Trip backup files</h3>
@@ -64,23 +67,30 @@ document.body.dataset.mode=m==="light"||m==="dark"?m:(matchMedia("(prefers-color
     </aside>
     <form id="planForm" class="card grid">
       <h3 class="full" id="planHeading">Plan your trip</h3>
-      <label>From<input name="from" maxlength="60" placeholder="Starting city" autocomplete="off" required></label>
-      <label>To<input name="to" maxlength="60" placeholder="Destination" autocomplete="off" required></label>
+      <fieldset class="full"><legend>Destination type</legend><div class="tiles" id="themeTiles"></div></fieldset>
+      <label>From<input name="from" maxlength="120" placeholder="Starting city" autocomplete="off" required></label>
+      <label>To<input name="to" maxlength="120" placeholder="Destination" autocomplete="off" required></label>
       <label>Start date<input type="date" name="start"></label>
       <label>End date<input type="date" name="end"></label>
       <label class="full">Trip name (optional)<input name="title" maxlength="80" placeholder="e.g. Summer Holiday" autocomplete="off"></label>
-      <fieldset class="full"><legend>Destination type</legend><div class="tiles" id="themeTiles"></div></fieldset>
+      <label id="planStatusWrap" hidden>Trip status<select name="status">
+        <option value="">Automatic from dates</option><option>Upcoming</option><option>Live</option><option>Completed</option><option>Postponed</option><option>Cancelled</option>
+      </select></label>
       <fieldset class="full"><legend>Who is travelling?</legend><div class="row" id="groupTypes"></div></fieldset>
       <label class="full" id="countWrap">How many members (including you)?<input type="number" name="count" min="2" max="15" value="4" inputmode="numeric"></label>
       <div class="full" id="memberRows"></div>
       <label class="full check" id="suggestWrap"><input type="checkbox" name="suggest" checked> Add suggested checklists for this trip</label>
-      <div class="full row end"><button type="button" class="btn" id="planCancel">Cancel</button><button class="btn primary" id="planOk">Create my trip page</button></div>
+      <div class="full row end trip-form-actions">
+        <button type="button" class="btn danger" id="planDeleteTrip" hidden>Delete trip</button>
+        <button type="button" class="btn" id="planCancel">Back</button>
+        <button class="btn primary" id="planOk">Create my trip page</button>
+      </div>
     </form>
   </section>
 
   <nav class="tabs" role="tablist" aria-label="Trip sections">
-    <button role="tab" data-tab="list" aria-selected="true">Packing</button>
-    <button role="tab" data-tab="trip" aria-selected="false">Home</button>
+    <button role="tab" data-tab="trip" aria-selected="true">Home</button>
+    <button role="tab" data-tab="list" aria-selected="false">Packing</button>
     <button role="tab" data-tab="journey" aria-selected="false">Journey</button>
     <button role="tab" data-tab="activities" aria-selected="false">Things to do</button>
     <button role="tab" data-tab="tips" aria-selected="false">Safety</button>
@@ -107,7 +117,13 @@ document.body.dataset.mode=m==="light"||m==="dark"?m:(matchMedia("(prefers-color
   </section>
 
   <section id="tab-trip" hidden>
-    <section id="liveHome" class="card" aria-label="Live trip" hidden></section>
+    <section id="liveHome" class="card trip-dashboard" aria-label="Trip dashboard"></section>
+    <div id="selectedTripPanels" hidden>
+    <section class="card" aria-labelledby="tripDetailsHeading">
+      <div class="row between"><h2 id="tripDetailsHeading">Trip details</h2><button id="editGroup" class="btn primary">Edit trip details</button></div>
+      <div id="homeTripSummary"></div><div id="memberList"></div>
+      <button type="button" id="deleteCurrentTrip" class="btn danger">Delete trip</button>
+    </section>
     <section class="card" aria-labelledby="overviewTitle">
       <h2 id="overviewTitle">Your trip at a glance</h2>
       <div class="trip-stats" id="tripStats"></div>
@@ -121,8 +137,8 @@ document.body.dataset.mode=m==="light"||m==="dark"?m:(matchMedia("(prefers-color
       <div class="row between"><h3 id="budgetTitle">Trip spending</h3><div class="row"><button class="btn" id="editBudget">Set budget</button><button class="btn primary" id="addExpense">Add expense</button></div></div>
       <p id="spendingSummary"></p><div id="expenseList"></div>
     </section>
-    <div class="card"><div class="row between"><h3>Trip details</h3><button id="editGroup" class="btn primary">Edit trip details</button></div><div id="memberList"></div></div>
     <form id="tripForm" class="card grid">
+      <h3 class="full">Route and contact details</h3>
       <label class="full">Trip name<input name="title" maxlength="80"></label>
       <label>From<input name="from" maxlength="60" placeholder="Starting city"></label>
       <label>To<input name="to" maxlength="60" placeholder="Destination"></label>
@@ -138,6 +154,7 @@ document.body.dataset.mode=m==="light"||m==="dark"?m:(matchMedia("(prefers-color
     <div class="card">
       <h3>Trip theme</h3>
       <div class="tiles themes"></div>
+    </div>
     </div>
     <div class="card">
       <h3>Export &amp; reset</h3>
@@ -169,9 +186,9 @@ document.body.dataset.mode=m==="light"||m==="dark"?m:(matchMedia("(prefers-color
     <div id="activityList" class="activity-grid"></div>
   </section>
   <section id="tab-profile" hidden>
-    <section class="card"><h2>Profile</h2>
+    <section class="card"><div class="row between"><h2>Profile</h2><button type="button" class="btn" id="signOutProfile" hidden>Sign out</button></div>
       <form id="profileForm" class="grid">
-        <label>Name (optional)<input name="displayName" maxlength="60" autocomplete="nickname"></label>
+        <label>Name<input name="displayName" maxlength="60" autocomplete="nickname" required></label>
         <label>Mobile (optional)<input name="mobile" type="tel" maxlength="30" autocomplete="tel"></label>
         <label class="full">Address (optional)<textarea name="address" maxlength="250" autocomplete="street-address"></textarea></label>
         <label>Gender (optional)<select name="gender"><option value="">Leave blank</option><option>Woman</option><option>Man</option><option>Non-binary</option><option>Prefer to self-describe</option><option>Prefer not to say</option></select></label>
@@ -182,11 +199,12 @@ document.body.dataset.mode=m==="light"||m==="dark"?m:(matchMedia("(prefers-color
       <h2 id="appearanceHeading">Appearance</h2>
       <div class="row"><button class="chip" data-mode-set="auto">🖥️ Auto</button><button class="chip" data-mode-set="light">☀️ Light</button><button class="chip" data-mode-set="dark">🌙 Dark</button></div>
     </section>
-    <section class="card"><div class="row between"><h2>My Trips</h2><button type="button" id="profileNewTrip" class="btn primary">Plan a new trip</button></div>
-      <div id="profileStats" class="trip-stats"></div>
-      <h3>Trip history</h3>
-      <label>Show trips<select id="historyFilter"><option value="">All trips</option><option>Live</option><option>Upcoming</option><option>Completed</option><option>Unscheduled</option></select></label>
-      <div id="myTrips"></div>
+    <section class="card trip-dashboard" id="profileTripLibrary"><div class="row between"><h2>Trip dashboard</h2><button type="button" id="profileNewTrip" class="btn primary">Add new trip</button></div>
+      <div id="myTrips" class="trip-stats status-grid"></div>
+    </section>
+    <section class="card" id="profileTripList" hidden aria-labelledby="profileTripListTitle">
+      <h2 id="profileTripListTitle"></h2>
+      <ol id="profileTripRows"></ol>
     </section>
   </section>
 </main>
@@ -277,20 +295,26 @@ document.body.dataset.mode=m==="light"||m==="dark"?m:(matchMedia("(prefers-color
 <dialog id="noteDialog" aria-labelledby="noteHeading">
   <form class="grid" id="noteForm">
     <h3 class="full" id="noteHeading">Add journey note</h3>
-    <label class="full">Place name<input name="place" maxlength="120" required></label>
-    <label class="full">Itinerary position<select name="position"></select></label>
-    <label>Date<input type="date" name="date"></label>
-    <label>Local time<input type="time" name="time"></label>
     <div class="full">
       <label>Location details<input name="location" maxlength="250" autocomplete="off" placeholder="Search for a place or address"></label>
       <p id="addressStatus" class="muted" role="status" hidden></p>
       <ul id="addressResults" class="address-results" aria-label="Suggested addresses" hidden></ul>
       <small id="addressCredits" hidden>Address search by Photon · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></small>
     </div>
+    <label class="full">Place name<input name="place" maxlength="120" required></label>
+    <label class="full">Itinerary position<select name="position"></select></label>
     <label>Latitude<input name="latitude" type="number" min="-90" max="90" step="any" inputmode="decimal"></label>
     <label>Longitude<input name="longitude" type="number" min="-180" max="180" step="any" inputmode="decimal"></label>
     <div class="full row"><button type="button" class="btn" id="noteLocate">Use current location</button><span id="locationStatus" class="muted" role="status"></span></div>
-    <label class="full">Description<textarea name="description" rows="4" maxlength="3000"></textarea></label>
+    <label class="full check"><input type="checkbox" name="useNow"> Use current date and time</label>
+    <label>Date<input type="date" name="date"></label>
+    <label>Local time<input type="time" name="time"></label>
+    <fieldset class="full experience-editor">
+      <legend>Experiences at this stop</legend>
+      <label>Experience 1<textarea name="description" rows="4" maxlength="3000" placeholder="What happened here?"></textarea></label>
+      <div id="extraExperiences"></div>
+      <button type="button" class="btn" id="addExperience">Add another experience</button>
+    </fieldset>
     <label class="full check"><input name="routeStop" type="checkbox" checked> Include this stop in driving directions</label>
     <fieldset class="full"><legend>Journey photos</legend><div class="row">
       <button type="button" class="btn primary" id="takePhoto">Capture photo</button>

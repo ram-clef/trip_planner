@@ -213,7 +213,7 @@ async function tripBackupPDF({title, details, categories, stops, roadmaps, activ
     let previousDate = "", chapter = 0;
     for (const [i, stop] of stops.entries()) {
       const sameDay = i > 0 && (!stop.date || stop.date === previousDate ||
-        (stop.kind === "end" && !stop.description && !stop.photos.length));
+        (stop.kind === "end" && !stopExperiences(stop).length && !stop.photos.length));
       if (!sameDay) {
         if (i) freshPage();
         chapter++;
@@ -235,11 +235,18 @@ async function tripBackupPDF({title, details, categories, stops, roadmaps, activ
         routeCoordinates(stop) && routePoint(stop)].filter(Boolean);
       if (info.length) { line(info.join("  ·  "),21,true); y += 12; }
       await gallery(stop.photos);
-      if (stop.description) { line(stop.description,28,false); y += 16; }
+      const experiences = stopExperiences(stop);
+      if (experiences.length) {
+        experiences.forEach((entry,index)=>{
+          if (experiences.length > 1) { reserve(88); line("Experience " + (index + 1),22,true); }
+          line(entry,28,false); y += 16;
+        });
+      }
       else if (!stop.photos.length && !stop.kind) { line("Itinerary stop",23); }
     }
     if (details.some(([,value])=>value) || categories || activities || spending) {
-      freshPage();
+      if (y > 450) freshPage();
+      else y += 30;
       chapterHeading("TRIP COMPANION", "The practical details");
     }
   }
