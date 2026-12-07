@@ -483,3 +483,41 @@ footer.wrap::before{
 .status-arrow{position:absolute;right:12px;bottom:12px;color:var(--muted);font-size:.85rem;font-weight:400}
 #myTrips .trip-status-card:hover{border-color:color-mix(in srgb,var(--status-tint),var(--line) 38%)}
 @media(max-width:540px){#myTrips,.status-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
+.has-card-toggle{padding-inline-end:46px}
+#tab-trip>section.has-card-toggle:first-child{padding-inline-end:46px}
+.section-chevron,.card-toggle{border:0;background:transparent;color:var(--text);box-shadow:none}
+.section-chevron::before,.card>summary::after,.route-list summary::after{content:"";display:block;width:9px;height:9px;border:solid currentColor;border-width:0 1.7px 1.7px 0;transform:rotate(45deg)}
+.section-chevron[aria-expanded=true]::before,details[open]>.route-list summary::after,.card[open]>summary::after,.route-list details[open]>summary::after{transform:rotate(225deg)}
+.card>summary,.route-list summary,.trip-spending>summary{list-style:none;position:relative;padding-inline-end:25px}
+.card>summary::-webkit-details-marker,.route-list summary::-webkit-details-marker,.trip-spending>summary::-webkit-details-marker{display:none}
+.card>summary::after,.route-list summary::after,.trip-spending>summary::after{position:absolute;inset-inline-end:4px;top:.55em}
+.trip-spending{margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}
+.trip-spending>summary::after{content:"";width:9px;height:9px;border:solid currentColor;border-width:0 1.7px 1.7px 0;transform:rotate(45deg)}
+.trip-spending[open]>summary::after{transform:rotate(225deg)}
+.category-name{flex:1;min-width:0;margin:0;overflow-wrap:anywhere;font-size:1.03rem;font-weight:600}
+.cathead .section-chevron{display:grid;place-items:center;min-width:32px}
+.item-menu{flex:none;border:0;background:transparent;color:var(--text);min-width:38px;min-height:42px;font:600 1.25rem system-ui;cursor:pointer}
+.items li{touch-action:pan-y}
+#activityList.activity-grid{display:block;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
+.checklist-activity{position:relative;padding:12px 52px 12px 12px;touch-action:pan-y}
+.checklist-activity + .checklist-activity{border-top:1px solid var(--line)}
+.checklist-activity .item-menu{position:absolute;top:6px;right:6px}
+.checklist-activity .activity-title{font-size:1rem;font-weight:550}
+.geo-map svg{touch-action:none;cursor:grab;user-select:none}
+.geo-map svg:active{cursor:grabbing}
+.note-photos figure,.note-photos>div{margin:0;padding:4px;border:1px solid color-mix(in srgb,var(--p) 48%,var(--line));border-radius:11px;background:linear-gradient(135deg,var(--card),var(--gradient-b))}
+.hero .bar .mode-switch{position:relative;padding:5px;min-width:49px;background:#12243591;border:1px solid #ffffff66}
+.mode-switch span{width:18px;height:22px;font-size:14px}
+@media(max-width:540px){
+ #themeTiles{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ #themeTiles .tilepick{display:block;min-width:0}
+ #themeTiles .tile{min-width:0;padding:8px 3px;font-size:.78rem;overflow-wrap:anywhere}
+ #liveHome>.row{gap:8px}
+}
+.activity-item-row{display:flex;align-items:center;gap:10px}
+.checklist-activity{padding:8px 12px}
+.checklist-activity .item-menu{position:static}
+.checklist-activity:has(input:checked) .nm{text-decoration:line-through;color:var(--muted)}
+.checklist-activity .activity-place,.checklist-activity .activity-description,.checklist-activity .activity-links{margin-inline-start:32px}
+.experience-preview .note-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+#extraExperiences{max-height:240px;overflow:auto;overscroll-behavior:contain}

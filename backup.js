@@ -117,9 +117,9 @@ async function tripBackupPDF({title, details, categories, stops, roadmaps, activ
     ctx.drawImage(img,(img.naturalWidth-sw)/2,(img.naturalHeight-sh)/2,sw,sh,x,top,w,h);
   }
   function freshPage() { appendPage(); clearPage(); }
-  async function gallery(photos) {
+  async function gallery(photos, compact = false) {
     for (let i=0;i<photos.length;) {
-      const count = Math.min(3,photos.length-i), h = count === 1 ? 370 : 405;
+      const count = Math.min(3,photos.length-i), h = compact ? 235 : count === 1 ? 370 : 405;
       reserve(h+22);
       const large = count === 1 ? width : Math.round(width*.65);
       const frames = [[margin,y,large,h]];
@@ -128,6 +128,10 @@ async function tripBackupPDF({title, details, categories, stops, roadmaps, activ
         frames.push([margin+large+10,y+(j-1)*(smallH+10),width-large-10,smallH]);
       }
       for (const frame of frames) {
+        ctx.fillStyle = palette.soft;
+        ctx.beginPath();
+        ctx.roundRect(frame[0]-3,frame[1]-3,frame[2]+6,frame[3]+6,16);
+        ctx.fill();
         ctx.save();
         ctx.beginPath();
         ctx.roundRect(...frame,14);
@@ -147,14 +151,15 @@ async function tripBackupPDF({title, details, categories, stops, roadmaps, activ
   async function brochureCover() {
     const photos = stops.flatMap(s=>s.photos);
     const banner = URL.createObjectURL(new Blob([cover],{type:"image/svg+xml;charset=utf-8"}));
-    const heroH = photos.length > 1 ? 770 : 930;
+    const heroH = 930;
     try {
-      try { await drawFrame(photos[0] || coverPhoto || banner,0,0,canvas.width,heroH); }
+      try { await drawFrame(coverPhoto || banner,0,0,canvas.width,heroH); }
       catch (_) { await drawFrame(banner,0,0,canvas.width,heroH); }
     } finally { URL.revokeObjectURL(banner); }
     const shade = ctx.createLinearGradient(0,0,0,heroH);
     shade.addColorStop(0,"#081e24a8"); shade.addColorStop(.5,"#10272c22"); shade.addColorStop(1,"#06191ded");
     ctx.fillStyle = shade; ctx.fillRect(0,0,canvas.width,heroH);
+    if (photos.length) { y = 170; await gallery(photos.slice(0,3),true); }
     ctx.fillStyle = "#fff"; ctx.font = "bold 32px Georgia,serif";
     ctx.fillText("TrailMate",margin,95);
     ctx.fillStyle = palette.soft;
@@ -180,8 +185,7 @@ async function tripBackupPDF({title, details, categories, stops, roadmaps, activ
     const date = details.find(([label])=>label === "Dates")?.[1];
     if (date) line(date,28);
     y += 22;
-    if (photos.length>1) await gallery(photos.slice(1,4));
-    else {
+    {
       const highlights = (stops.length>2 ? stops.filter(s=>!s.kind) : stops).slice(0,4);
       if (highlights.length) {
         line("Along the way",31,true);

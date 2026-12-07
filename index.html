@@ -31,7 +31,6 @@ document.body.dataset.mode=m==="light"||m==="dark"?m:(matchMedia("(prefers-color
     <div class="actions">
       <button id="startBtn" class="btn ghost" type="button" aria-label="Start a new trip">New</button>
       <button id="modeBtn" class="btn ghost mode-switch" type="button" role="switch" aria-label="Dark mode" aria-checked="false" title="Light / Dark mode"><span aria-hidden="true">☀</span><span aria-hidden="true">☾</span></button>
-      <button id="exportMenu" class="btn solid">Export</button>
     </div>
   </div>
   <div class="wrap hero-content">
@@ -76,6 +75,13 @@ document.body.dataset.mode=m==="light"||m==="dark"?m:(matchMedia("(prefers-color
       <label id="planStatusWrap" hidden>Trip status<select name="status">
         <option value="">Automatic from dates</option><option>Upcoming</option><option>Live</option><option>Completed</option><option>Postponed</option><option>Cancelled</option>
       </select></label>
+      <fieldset id="planContact" class="full" hidden><legend>Contact and notes</legend><div class="grid">
+        <label>Departure coordinates<input name="fromCoords" placeholder="Latitude, longitude"></label>
+        <label>Destination coordinates<input name="toCoords" placeholder="Latitude, longitude"></label>
+        <label>Emergency contact name<input name="sosName" maxlength="60"></label>
+        <label>Emergency contact number<input type="tel" name="sosPhone" maxlength="20"></label>
+        <label class="full">Notes<textarea name="notes" rows="3" maxlength="1000"></textarea></label>
+      </div></fieldset>
       <fieldset class="full"><legend>Who is travelling?</legend><div class="row" id="groupTypes"></div></fieldset>
       <label class="full" id="countWrap">How many members (including you)?<input type="number" name="count" min="2" max="15" value="4" inputmode="numeric"></label>
       <div class="full" id="memberRows"></div>
@@ -85,6 +91,12 @@ document.body.dataset.mode=m==="light"||m==="dark"?m:(matchMedia("(prefers-color
         <button type="button" class="btn" id="planCancel">Back</button>
         <button class="btn primary" id="planOk">Create my trip page</button>
       </div>
+      <fieldset class="full" id="planExports" hidden><legend>Export saved trip</legend><div class="row">
+        <button type="button" id="exportTrip" class="btn">Export trip</button>
+        <button type="button" id="exportBtn" class="btn">JSON backup</button>
+        <button type="button" id="downloadRoadmap" class="btn">Roadmap SVG</button>
+        <button type="button" id="downloadMap" class="btn">Map GeoJSON</button>
+      </div></fieldset>
     </form>
   </section>
 
@@ -122,45 +134,17 @@ document.body.dataset.mode=m==="light"||m==="dark"?m:(matchMedia("(prefers-color
     <section class="card" aria-labelledby="tripDetailsHeading">
       <div class="row between"><h2 id="tripDetailsHeading">Trip details</h2><button id="editGroup" class="btn primary">Edit trip details</button></div>
       <div id="homeTripSummary"></div><div id="memberList"></div>
-      <button type="button" id="deleteCurrentTrip" class="btn danger">Delete trip</button>
-    </section>
-    <section class="card" aria-labelledby="overviewTitle">
-      <h2 id="overviewTitle">Your trip at a glance</h2>
       <div class="trip-stats" id="tripStats"></div>
-      <div class="row trip-shortcuts">
-        <button type="button" class="btn primary" data-trip-link="journey">Open journey</button>
-        <button type="button" class="btn" data-trip-link="list">Review packing</button>
-        <button type="button" class="btn" data-trip-link="activities">View things to do</button>
-      </div>
+      <details class="trip-spending" id="tripSpendingPanel">
+        <summary>Trip spending</summary>
+        <p id="spendingSummary"></p><div id="expenseList"></div>
+        <div class="row"><button class="btn" id="editBudget">Set budget</button><button class="btn primary" id="addExpense">Add expense</button></div>
+      </details>
     </section>
-    <section class="card" aria-labelledby="budgetTitle">
-      <div class="row between"><h3 id="budgetTitle">Trip spending</h3><div class="row"><button class="btn" id="editBudget">Set budget</button><button class="btn primary" id="addExpense">Add expense</button></div></div>
-      <p id="spendingSummary"></p><div id="expenseList"></div>
-    </section>
-    <form id="tripForm" class="card grid">
-      <h3 class="full">Route and contact details</h3>
-      <label class="full">Trip name<input name="title" maxlength="80"></label>
-      <label>From<input name="from" maxlength="60" placeholder="Starting city"></label>
-      <label>To<input name="to" maxlength="60" placeholder="Destination"></label>
-      <label>Departure coordinates (optional)<input name="fromCoords" maxlength="48" placeholder="Latitude, longitude"></label>
-      <label>Destination coordinates (optional)<input name="toCoords" maxlength="48" placeholder="Latitude, longitude"></label>
-      <label>Start date<input type="date" name="start"></label>
-      <label>End date<input type="date" name="end"></label>
-      <label>Emergency contact name<input name="sosName" maxlength="60" placeholder="Family, hotel, local help"></label>
-      <label>Emergency contact number<input type="tel" name="sosPhone" maxlength="20"></label>
-      <label class="full">Notes<textarea name="notes" rows="4" maxlength="1000" placeholder="Hotel, booking reference, emergency contact, blood group…"></textarea></label>
-      <p class="full muted" id="saved">Changes save automatically on this device.</p>
-    </form>
-    <div class="card">
-      <h3>Trip theme</h3>
-      <div class="tiles themes"></div>
-    </div>
     </div>
     <div class="card">
-      <h3>Export &amp; reset</h3>
+      <h3>Trip tools</h3>
       <div class="row">
-        <button id="exportTrip" class="btn primary">Export trip</button>
-        <button id="exportBtn" class="btn">Export backup (JSON)</button>
         <label class="btn">Import backup<input id="importFile" type="file" accept=".json,application/json" hidden></label>
         <button id="uncheckBtn" class="btn">Untick all</button>
         <button id="newBtn" class="btn danger">＋ Start new trip</button>
@@ -173,7 +157,6 @@ document.body.dataset.mode=m==="light"||m==="dark"?m:(matchMedia("(prefers-color
       <div class="row between"><h2 id="journeyHeading">Journey roadmap</h2><button class="btn primary" id="addNote">Add stop</button></div>
       <div class="row route-actions" id="journeyActions"></div>
       <div class="journey-layout"><div id="journeyRoadmap"></div><div id="journeyNotes"></div></div>
-      <button class="btn" id="exportMemories" hidden>Export journey notes</button>
     </section>
   </section>
 
@@ -222,6 +205,10 @@ document.body.dataset.mode=m==="light"||m==="dark"?m:(matchMedia("(prefers-color
   <button id="installBtn" type="button" class="btn" hidden>Install app</button>
 </footer>
 
+<dialog id="itemActions" aria-labelledby="itemActionsTitle">
+  <h3 id="itemActionsTitle"></h3>
+  <div class="row"><button type="button" class="btn primary" id="itemEdit">Edit</button><button type="button" class="btn danger" id="itemDelete">Delete</button><button type="button" class="btn" id="itemClose">Close</button></div>
+</dialog>
 <dialog id="dlg">
   <form method="dialog" id="dlgForm">
     <h3 id="dlgTitle"></h3>

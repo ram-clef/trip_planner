@@ -1,5 +1,5 @@
 // Bump VERSION whenever you change any file, so installed apps pick up the update.
-const VERSION = "trailmate-v63";
+const VERSION = "trailmate-v66";
 const FILES = ["./","index.html","styles.css","tips.js","lists.js","scenes.js","roadmap.js","app.js","manifest.webmanifest",
   "backup.js","spending.js","vendor/jspdf.umd.min.js",
   ...["city","snow","hills","beach","forest","desert","lake","canyon"].map(theme => "themes/" + theme + ".webp"),

@@ -126,7 +126,6 @@ function setLook(theme) {
 }
 function applyTheme() {
   setLook(state.theme);
-  $$(".themes [data-th]").forEach(b => { const on = b.dataset.th === state.theme; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
   renderTips();
   renderJourney();
 }
@@ -185,25 +184,24 @@ function renderList() {
     const open = c.open || !!query;
     return `<div class="card" data-cat="${c.id}">
       <div class="cathead">
-        <button class="toggle" data-act="toggle" aria-expanded="${open}">${open ? "▾" : "▸"} ${esc(c.name)}${isGroup() ? ` <span class="owner">${esc(ownerName(c.owner))}</span>` : ""}</button>
+        <h3 class="category-name">${esc(c.name)}${isGroup() ? ` <span class="owner">${esc(ownerName(c.owner))}</span>` : ""}</h3>
         <span class="count">${c.items.filter(i => i.done).length}/${c.items.length}</span>
         <button class="icon" data-act="up" aria-label="Move category up" ${idx ? "" : "disabled"}>↑</button>
         <button class="icon" data-act="editCat" aria-label="Rename category">✏️</button>
         <button class="icon" data-act="delCat" aria-label="Delete category">🗑️</button>
+        <button class="icon section-chevron" data-act="toggle" aria-expanded="${open}" aria-label="${open ? "Collapse" : "Expand"} ${esc(c.name)}"></button>
       </div>
       ${open ? `<ul class="items">${items.map(i => `<li class="${i.done ? "done" : ""}" data-item="${i.id}">
         <input type="checkbox" id="c${i.id}" ${i.done ? "checked" : ""}>
         <div class="info"><label class="nm" for="c${i.id}">${esc(i.name)}</label>
-        <div class="meta"><span class="qty">Qty: ${esc(i.qty)}</span><span class="status">${i.done ? "Completed" : "Pending"}</span></div></div>
-        <button class="icon" data-act="editItem" aria-label="Edit item">✏️</button>
-        <button class="icon" data-act="delItem" aria-label="Delete item">🗑️</button></li>`).join("")}</ul>
+        <div class="meta"><span class="qty">Qty: ${esc(i.qty)}</span></div></div>
+        <button type="button" class="item-menu" data-act="itemMenu" aria-label="Options for ${esc(i.name)}">⋯</button></li>`).join("")}</ul>
       <form class="add"><input class="n" placeholder="Add item" maxlength="120" required aria-label="Item name"><input class="q" placeholder="Qty" maxlength="20" aria-label="Quantity"><button class="btn primary" aria-label="Add item">+</button></form>` : ""}
     </div>`;
   }).join("");
   $("#categories").innerHTML = html || `<p class="card muted">${narrowed ? "No matching items." : "No categories yet. Create your first one above."}</p>`;
 }
-function fillForm() { const f = $("#tripForm"); for (const k in state.trip) if (f.elements[k]) f.elements[k].value = state.trip[k]; }
-function renderAll() { fillForm(); renderHero(); applyTheme(); applyMode(); renderMembers(); renderList(); renderActivities(); renderOverview(); }
+function renderAll() { renderHero(); applyTheme(); applyMode(); renderMembers(); renderList(); renderActivities(); renderOverview(); }
 
 // Small in-page dialog for edit and confirm actions.
 function ask(title, fields, okText = "Save", message = "") {
@@ -248,9 +246,13 @@ box.addEventListener("submit", e => {
   filter = "all"; query = ""; $("#search").value = ""; syncChips(); save(); renderList();
   box.querySelector(`[data-cat="${c.id}"] .n`).focus();
 });
-box.addEventListener("click", async e => {
+box.addEventListener("click", e => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const {c, i} = find(b), a = b.dataset.act;
+  if (a === "itemMenu") return packingItemMenu(c,i);
+  changePackingItem(c,i,a);
+});
+async function changePackingItem(c,i,a) {
   if (a === "toggle") c.open = !c.open;
   if (a === "up") { const v = visibleCats(), prev = v[v.indexOf(c) - 1]; if (prev) { const L = state.categories, x = L.indexOf(c), y = L.indexOf(prev); [L[x], L[y]] = [L[y], L[x]]; } }
   if (a === "editCat") { const r = await ask("Rename category", [{key:"name", label:"Category name", value:c.name}]); if (!r || !r.name.trim()) return; c.name = r.name.trim(); }
@@ -258,7 +260,35 @@ box.addEventListener("click", async e => {
   if (a === "delCat") { if (!await ask("Delete category?", [], "Delete", `"${c.name}" and its ${c.items.length} item(s) will be removed.`)) return; state.categories = state.categories.filter(x => x !== c); }
   if (a === "delItem") { if (!await ask("Delete item?", [], "Delete", i.name)) return; c.items = c.items.filter(x => x !== i); }
   save(); renderList();
-});
+}
+const itemActions = $("#itemActions");
+function showItemActions(title,edit,remove) {
+  $("#itemActionsTitle").textContent = title;
+  $("#itemEdit").onclick = () => { itemActions.close(); edit(); };
+  $("#itemDelete").onclick = () => { itemActions.close(); remove(); };
+  itemActions.showModal();
+}
+$("#itemClose").onclick = () => itemActions.close();
+function packingItemMenu(c,i) {
+  showItemActions(i.name,()=>changePackingItem(c,i,"editItem"),()=>changePackingItem(c,i,"delItem"));
+}
+function bindLongPress(root,selector,open) {
+  let timer, start, consumed = false;
+  const stop = () => { clearTimeout(timer); start = null; };
+  root.addEventListener("pointerdown",event=>{
+    stop(); consumed = false;
+    const row = event.target.closest(selector);
+    if (!row || event.button !== 0 || event.target.closest("button,input,a")) return;
+    start = [event.clientX,event.clientY];
+    timer = setTimeout(()=>{consumed = true; open(row);},520);
+  });
+  root.addEventListener("pointermove",event=>{
+    if (start && Math.hypot(event.clientX-start[0],event.clientY-start[1]) > 9) stop();
+  });
+  for (const type of ["pointerup","pointercancel","pointerleave"]) root.addEventListener(type,stop);
+  root.addEventListener("click",event=>{if(consumed){consumed=false;event.preventDefault();event.stopImmediatePropagation();}},true);
+}
+bindLongPress(box,"[data-item]",row=>{ const {c,i}=find(row); packingItemMenu(c,i); });
 
 function syncChips() { $$("[data-filter]").forEach(b => b.classList.toggle("on", b.dataset.filter === filter)); }
 $$("[data-filter]").forEach(b => b.onclick = () => { filter = b.dataset.filter; syncChips(); renderList(); });
@@ -302,19 +332,8 @@ $$("[data-trip-link]").forEach(button => button.onclick = () => {
   tab.focus();
   if (button.classList.contains("hero-journey")) tab.closest("nav").scrollIntoView({block:"start"});
 });
-$("#tripForm").onsubmit = e => e.preventDefault();
-$("#tripForm").oninput = e => {
-  queueMicrotask(renderLiveHome);
-  state.trip[e.target.name] = e.target.value;
-  const f = $("#tripForm").elements;
-  $("#saved").textContent = f.start.value && f.end.value && f.end.value < f.start.value ? "⚠ End date is before start date." : "Saved ✓";
-  save(); renderHero(); if (e.target.name.startsWith("sos")) renderTips();
-  if (["from","to","fromCoords","toCoords"].includes(e.target.name)) { renderJourney(); renderActivities(); }
-};
 const tileFace = s => `<b>${s.icon}</b>${s.name}`;
-$(".themes").innerHTML = Object.entries(SCENES).map(([k, s]) => `<button type="button" class="tile" data-th="${k}">${tileFace(s)}</button>`).join("");
 $("#themeTiles").innerHTML = Object.entries(SCENES).map(([k, s]) => `<label class="tilepick"><input type="radio" name="theme" value="${k}"><span class="tile">${tileFace(s)}</span></label>`).join("");
-$$("[data-th]").forEach(b => b.onclick = () => { state.theme = b.dataset.th; save(); applyTheme(); });
 
 function download(blob, name) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
 const fileBase = () => (state.trip.title || "trip").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "trip";
@@ -366,9 +385,14 @@ function openPlanner(mode) {
   pf.elements.count.value = Math.max(2, draft.length > 1 ? draft.length : 4);
   $("#suggestWrap").hidden = mode === "edit" || mode === "carry";
   $("#planHeading").textContent = mode === "edit" ? "Edit trip details" : "Plan your trip";
-  $("#planOk").textContent = mode === "edit" ? "Update my trip page" : mode === "carry" || mode === "new" ? "Create new trip" : "Create my trip page";
+  $("#planOk").textContent = mode === "edit" ? "Update" : "Create trip";
+  $("#planContact").hidden = mode !== "edit";
+  for (const key of ["fromCoords","toCoords","sosName","sosPhone","notes"]) pf.elements[key].value = mode === "edit" ? state.trip[key] || "" : "";
   $("#planCancel").textContent = "Back";
   $("#planDeleteTrip").hidden = mode !== "edit" || !hasTrip(state);
+  $("#planExports").hidden = mode !== "edit" || !hasTrip(state);
+  $("#downloadMap").hidden = !geographicRoute(journeyRoute()).features.length;
+  $("#downloadRoadmap").hidden = !journeyRoute().length;
   $("#planStatusWrap").hidden = mode !== "edit";
   pf.elements.status.value = mode === "edit" ? state.trip.status || "" : "";
   drawRows(); showPlanner(true); setLook(pf.elements.theme.value); scrollTo(0, $("main").offsetTop - 10);
@@ -379,7 +403,7 @@ function showPlanner(on, tab = "list", keepTrip = false) {
     $("#backupDownloads").hidden = true;
     $("#backupJsonDownload").onclick = $("#backupPdfDownload").onclick = null;
   }
-  $("#planner").hidden = !on; $(".tabs").hidden = on; $("#exportMenu").hidden = on; $("#startBtn").hidden = on;
+  $("#planner").hidden = !on; $(".tabs").hidden = on; $("#startBtn").hidden = on;
   if (on) $("#pageNavigation").hidden = true;
   $("#headerProfile").hidden = on;
   const newTrip = on && (planMode === "new" || planMode === "carry");
@@ -406,6 +430,10 @@ pf.onsubmit = async e => {
   const trip = {sosName:keep.sosName, sosPhone:keep.sosPhone, title:v("title") || `${v("to")} Trip`, from:v("from"), to:v("to"), start:v("start"), end:v("end"), notes:planMode === "new" || planMode === "carry" ? "" : state.trip.notes, group};
   trip.fromCoords = endpointChoices.get("from") ?? (trip.from === keep.from ? keep.fromCoords : "");
   trip.toCoords = endpointChoices.get("to") ?? (planMode === "edit" && trip.to === keep.to ? keep.toCoords : "");
+  if (planMode === "edit") {
+    for (const key of ["sosName","sosPhone","notes"]) trip[key] = v(key);
+    for (const key of ["from","to"]) trip[key+"Coords"] = v(key+"Coords");
+  }
   trip.status = planMode === "edit" && TRIP_STATUSES.includes(v("status")) ? v("status") : "";
   const shared = () => members.length > 1 ? [makeCat(SHARED_LISTS[group])] : [];
   let categories;
@@ -586,7 +614,6 @@ async function deleteTrip(index) {
   else openTab(currentTab === "profile" ? "profile" : "trip",false);
   toast("Trip deleted");
 }
-$("#deleteCurrentTrip").onclick = () => deleteTrip(savedTrips.length);
 $("#planDeleteTrip").onclick = () => deleteTrip(savedTrips.length);
 $("#myTrips").onclick = $("#profileTripRows").onclick = $("#liveHome").onclick = event => {
   const group = event.target.closest("[data-trip-group]");
@@ -681,7 +708,8 @@ noteForm.elements.location.addEventListener("input", () => {
   if (query.length < 3) return;
   addressTimer = setTimeout(() => searchAddresses(query), 500);
 });
-for (const form of [pf,$("#tripForm")]) {
+{
+  const form = pf;
   for (const key of ["from","to"]) {
     const input = form.elements[key];
     input.maxLength = 250;
@@ -696,20 +724,13 @@ for (const form of [pf,$("#tripForm")]) {
     endpointWidgets.push(widget);
     input.addEventListener("input", () => {
       clearAddressSearch();
-      if (form === pf) endpointChoices.set(key,"");
-      else { form.elements[key + "Coords"].value = ""; state.trip[key + "Coords"] = ""; }
+      endpointChoices.set(key,""); form.elements[key+"Coords"].value = "";
       const query = input.value.trim();
       if (query.length < 3) return;
       addressTimer = setTimeout(()=>searchAddresses(query,widget,(address,lat,lon) => {
         input.value = address;
         const coords = lat.toFixed(6) + ", " + lon.toFixed(6);
-        if (form === pf) endpointChoices.set(key,coords);
-        else {
-          state.trip[key] = address;
-          state.trip[key + "Coords"] = coords;
-          form.elements[key + "Coords"].value = coords;
-          save(); renderHero(); renderJourney(); renderActivities(); renderLiveHome();
-        }
+        endpointChoices.set(key,coords); form.elements[key+"Coords"].value = coords;
         clearAddressSearch();
         input.focus();
       }),500);
@@ -795,9 +816,11 @@ function noteContent(n, lazy) {
   const coords = routeCoordinates(n) ? `Lat ${n.latitude}, Lon ${n.longitude}` : "";
   const details = [n.date && fmt(n.date), n.time, n.location, coords].filter(Boolean).map(esc).join(" · ");
   const experiences = stopExperiences(n);
+  const visible = lazy ? experiences.slice(0,1) : experiences;
   return `${details ? `<p class="muted">${details}</p>` : ""}
-    ${experiences.length ? `<div class="stop-experiences">${experiences.map((entry,i)=>`<div class="stop-experience">
+    ${visible.length ? `<div class="stop-experiences ${lazy ? "experience-preview" : ""}">${visible.map((entry,i)=>`<div class="stop-experience">
       ${experiences.length > 1 ? `<strong>Experience ${i + 1}</strong>` : ""}<p class="note-description">${esc(entry)}</p></div>`).join("")}</div>` : ""}
+    ${lazy && experiences.length > 1 ? `<p class="muted">${experiences.length} experiences · Open Edit or move to read all</p>` : ""}
     ${n.photos.length ? `<div class="note-photos">${n.photos.map((src, i) => `<figure>${photo(src, `${n.place}, photo ${i + 1}`, lazy)}</figure>`).join("")}</div>` : ""}`;
 }
 function stopExperiences(stop) {
@@ -824,33 +847,82 @@ function routeList(stops, inApp = false) {
       </div>
     </details></li>`).join("")}</ol>`;
 }
-let mapOffset = 0;
+let mapOffset = 0, mapPan = {x:0,y:0}, mapDrag;
 function renderJourneyMap(stops) {
-  $("#journeyRoadmap").innerHTML = geographicMap(stops,mapOffset) || (stops.length ?
+  $("#journeyRoadmap").innerHTML = geographicMap(stops,mapOffset,mapPan) || (stops.length ?
     '<p class="map-hint">Add coordinates to your stops to see them on the map. You can also open the named stops in Google Maps.</p>' + routeMarkup(stops, true) : "");
 }
 function renderJourney() {
   const stops = journeyRoute();
-  mapOffset = 0;
-  $("#exportMemories").hidden = !state.journey.length;
+  mapOffset = 0; mapPan = {x:0,y:0};
   renderJourneyMap(stops);
-  $("#journeyActions").innerHTML = routeLinks(stops) + (stops.length ? '<button class="btn" id="downloadRoadmap">Export roadmap (SVG)</button>' : "");
-  if (geographicRoute(stops).features.length) $("#journeyActions").insertAdjacentHTML("beforeend", '<button class="btn" id="downloadMap">Export map coordinates (GeoJSON)</button>');
+  $("#journeyActions").innerHTML = routeLinks(stops);
   $("#journeyNotes").innerHTML = stops.length ? routeList(stops, true) : '<p class="muted">Add a stop to start your journey.</p>';
 }
 const routeStyles = document.createElement("style");
 routeStyles.textContent = ROUTE_STYLES;
 document.head.append(routeStyles);
 bindRoadmap($("#journeyRoadmap"));
+const mapRoot = $("#journeyRoadmap");
+let pinch;
+const fingerDistance = touches => Math.hypot(touches[0].clientX-touches[1].clientX,touches[0].clientY-touches[1].clientY);
+mapRoot.addEventListener("touchstart",event=>{
+  const svg = event.target.closest("[data-map-size]");
+  if (!svg || event.touches.length !== 2) return;
+  const distance = fingerDistance(event.touches);
+  if (!distance) return;
+  mapDrag = undefined;
+  pinch = {svg,distance,ratio:1};
+},{passive:true});
+document.addEventListener("touchmove",event=>{
+  if (!pinch || event.touches.length !== 2) return;
+  pinch.ratio = fingerDistance(event.touches)/pinch.distance;
+  const scale = Math.max(.55,Math.min(2.5,pinch.ratio));
+  const {width,height} = pinch.svg.viewBox.baseVal;
+  pinch.svg.querySelector("g").setAttribute("transform",`translate(${width/2} ${height/2}) scale(${scale}) translate(${-width/2} ${-height/2})`);
+},{passive:true});
+for (const type of ["touchend","touchcancel"]) document.addEventListener(type,event=>{
+  if (!pinch || event.touches.length >= 2) return;
+  const ratio = pinch.ratio;
+  pinch = undefined;
+  if (type !== "touchcancel" && (ratio > 1.2 || ratio < .83)) mapOffset += ratio > 1 ? 1 : -1;
+  renderJourneyMap(journeyRoute());
+},{passive:true});
+mapRoot.addEventListener("pointerdown",event=>{
+  if (pinch) return;
+  const svg = event.target.closest("[data-map-size]");
+  if (!svg || event.button !== 0) return;
+  mapDrag = {svg,id:event.pointerId,x:event.clientX,y:event.clientY,dx:0,dy:0,moved:false};
+});
+mapRoot.addEventListener("pointermove",event=>{
+  if (pinch) return;
+  if (mapDrag?.id !== event.pointerId) return;
+  const dx = event.clientX-mapDrag.x,dy = event.clientY-mapDrag.y;
+  if (!mapDrag.moved && Math.hypot(dx,dy)<6) return;
+  if (!mapDrag.moved) mapRoot.setPointerCapture(event.pointerId);
+  mapDrag.moved = true;
+  const scale = mapDrag.svg.viewBox.baseVal.width / mapDrag.svg.getBoundingClientRect().width;
+  mapDrag.dx = dx * scale; mapDrag.dy = dy * scale;
+  mapDrag.svg.querySelector("g").setAttribute("transform",`translate(${mapDrag.dx} ${mapDrag.dy})`);
+});
+for (const type of ["pointerup","pointercancel"]) mapRoot.addEventListener(type,event=>{
+  if (mapDrag?.id !== event.pointerId) return;
+  const drag = mapDrag; mapDrag = undefined;
+  if (!drag.moved) return;
+  const size = Number(drag.svg.dataset.mapSize);
+  mapPan.x = (mapPan.x - drag.dx/size) % 1;
+  mapPan.y = Math.max(-1,Math.min(1,mapPan.y - drag.dy/size));
+  renderJourneyMap(journeyRoute());
+});
 $("#journeyRoadmap").addEventListener("click",event => {
   const button = event.target.closest("[data-map-zoom]");
   if (!button) return;
-  if (button.dataset.mapZoom === "reset") mapOffset = 0;
+  if (button.dataset.mapZoom === "reset") { mapOffset = 0; mapPan = {x:0,y:0}; }
   else mapOffset += Number(button.dataset.mapZoom);
   renderJourneyMap(journeyRoute());
   $(`[data-map-zoom="${button.dataset.mapZoom}"]:not([disabled])`)?.focus({preventScroll:true});
 });
-$("#journeyActions").onclick = e => {
+$("#planExports").onclick = e => {
   if (e.target.id === "downloadRoadmap") {
     download(new Blob([routeDrawing(journeyRoute(), false, 0, undefined, state.theme)], {type:"image/svg+xml;charset=utf-8"}), fileBase() + "-roadmap.svg");
   }
@@ -1071,7 +1143,7 @@ const activityDialog = $("#activityDialog"), activityForm = $("#activityForm");
 let editingActivity;
 function activityContent(activity) {
   const place = activityPlace(activity);
-  return `${place ? `<p class="activity-place">📍 ${esc(place)}</p>` : ""}${activity.description ? `<p class="activity-description">${esc(activity.description)}</p>` : ""}
+  return `${place ? `<p class="activity-place">${esc(place)}</p>` : ""}${activity.description ? `<p class="activity-description">${esc(activity.description)}</p>` : ""}
     ${activity.links.length ? `<ul class="activity-links">${activity.links.map(href =>
       `<li><a href="${esc(href)}" target="_blank" rel="noopener">${esc(new URL(href).hostname)}</a></li>`).join("")}</ul>` : ""}`;
 }
@@ -1081,12 +1153,16 @@ function activityPlace(activity) {
 function renderActivities() {
   const done = state.activities.filter(a => a.done).length;
   $("#activityCount").textContent = state.activities.length ? `${done} of ${state.activities.length} complete` : "";
-  $("#activityList").innerHTML = state.activities.map(a => `
-    <article class="card activity-card" data-activity="${a.id}">
-      <label class="activity-title"><input type="checkbox" ${a.done ? "checked" : ""}><span>${esc(a.title)}</span></label>
-      ${activityContent(a)}
-      <div class="row"><button class="btn" data-activity-action="edit">Edit</button><button class="btn" data-activity-action="delete">Delete</button></div>
-    </article>`).join("") || '<p class="card muted">Add a photo shoot, a place to shop, or anything else you want to do on this trip.</p>';
+  $("#activityList").innerHTML = state.activities.map(a => {
+    const place = activityPlace(a);
+    return `
+    <article class="checklist-activity items" data-activity="${a.id}">
+      <div class="activity-item-row"><input type="checkbox" id="activity-${a.id}" ${a.done ? "checked" : ""}>
+      <div class="info"><label class="nm" for="activity-${a.id}">${esc(a.title)}</label>${place ? `<small class="muted">${esc(place)}</small>` : ""}</div>
+      <button type="button" class="item-menu" data-activity-action="menu" aria-label="Options for ${esc(a.title)}">⋯</button>
+      </div>
+    </article>`;
+  }).join("") || '<p class="card muted">Add a photo shoot, a place to shop, or anything else you want to do on this trip.</p>';
 }
 function openActivity(activity) {
   editingActivity = activity;
@@ -1136,14 +1212,22 @@ $("#activityList").onchange = e => {
   if (!commitActivities(state.activities.map(a => a.id === id ? {...a, done:e.target.checked} : a))) renderActivities();
   $("#activityList").querySelector(`[data-activity="${id}"] input`)?.focus();
 };
-$("#activityList").onclick = async e => {
+$("#activityList").onclick = e => {
   const button = e.target.closest("[data-activity-action]");
   if (!button) return;
   const activity = state.activities.find(a => a.id === button.closest("[data-activity]").dataset.activity);
   if (!activity) return;
-  if (button.dataset.activityAction === "edit") { openActivity(activity); return; }
-  if (await ask("Delete activity?", [], "Delete", activity.title)) commitActivities(state.activities.filter(a => a !== activity));
+  openActivityActions(activity);
 };
+function openActivityActions(activity) {
+  showItemActions(activity.title,()=>openActivity(activity),async()=>{
+    if (await ask("Delete activity?", [], "Delete", activity.title)) commitActivities(state.activities.filter(a => a !== activity));
+  });
+}
+bindLongPress($("#activityList"),"[data-activity]",row=>{
+  const activity = state.activities.find(a=>a.id === row.dataset.activity);
+  if (activity) openActivityActions(activity);
+});
 
 const catTitle = c => isGroup() ? `${c.name} (${ownerName(c.owner)})` : c.name;
 function tripReportDetails() {
@@ -1186,7 +1270,7 @@ function buildTripPage({details:includeDetails = false, checklist:includeCheckli
   .activity-state{font-size:.85rem;font-weight:650;color:${accent};margin:0}
   a{color:${accent}}
   .note-description,dd{white-space:pre-wrap;overflow-wrap:anywhere}.note-photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:.75rem}
-  .note-photos figure{margin:0;min-width:0}.stop-experience{padding:.55rem .75rem;border-inline-start:3px solid ${accent};margin-block:.6rem;background:${paper};overflow-wrap:anywhere}
+  .note-photos figure{margin:0;min-width:0;padding:4px;border:1px solid ${accent};border-radius:10px;background:${soft}}.stop-experience{padding:.55rem .75rem;border-inline-start:3px solid ${accent};margin-block:.6rem;background:${paper};overflow-wrap:anywhere}
   .stop-experience p{margin:.2rem 0}
   img{display:block;width:100%;height:auto;border-radius:6px}dt{font-weight:bold}dd{margin:0 0 .65rem}
   table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:.45rem;border-bottom:1px solid #d2dbd4}
@@ -1240,8 +1324,7 @@ function openExport(sections = ["details","checklist","journey","activities"]) {
   $("#exportStatus").hidden = true;
   exportDialog.showModal();
 }
-$("#exportMenu").onclick = $("#exportTrip").onclick = () => openExport();
-$("#exportMemories").onclick = () => openExport(["journey"]);
+$("#exportTrip").onclick = () => openExport();
 $("#exportCancel").onclick = () => exportDialog.close();
 exportForm.onsubmit = async e => {
   e.preventDefault();
@@ -1289,14 +1372,13 @@ openTab(firstVisit || !profileName() ? "profile" : "trip");
 if (!profileName()) profileForm.elements.displayName.focus({preventScroll:true});
 
 function addCardToggles() {
-  for (const card of $$("main .card:not(details), footer .card:not(details)")) {
+  for (const card of $$("main .card:not(details):not([data-cat]), footer .card:not(details)")) {
     if (card.querySelector(":scope > .card-toggle")) continue;
     const toggle = document.createElement("button");
     toggle.type = "button";
-    toggle.className = "card-toggle";
+    toggle.className = "card-toggle section-chevron";
     const heading = card.querySelector("h2,h3,strong,legend")?.textContent.trim();
     function updateToggle(collapsed) {
-      toggle.textContent = collapsed ? "⌄" : "⌃";
       toggle.setAttribute("aria-label", (collapsed ? "Expand" : "Collapse") + (heading ? " " + heading : " card"));
       toggle.setAttribute("aria-expanded",String(!collapsed));
     }

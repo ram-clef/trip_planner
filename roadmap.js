@@ -102,7 +102,7 @@ function bindRoadmap(root) {
   });
 }
 
-function geographicMap(stops, offset = 0) {
+function geographicMap(stops, offset = 0, pan = {x:0,y:0}) {
   const points = stops.flatMap((stop,i) => {
     const coords = routeCoordinates(stop);
     if (!coords) return [];
@@ -117,8 +117,8 @@ function geographicMap(stops, offset = 0) {
     (width-100)/256/(right-left || .000001),(height-100)/256/(bottom-top || .000001))))));
   const zoom = Math.max(0,Math.min(17,fit + offset));
   const tiles=2**zoom, size=tiles*256;
-  const originX=(left+right)/2*size-width/2;
-  const originY=(top+bottom)/2*size-height/2;
+  const originX=((left+right)/2+pan.x)*size-width/2;
+  const originY=Math.max(0,Math.min(1,(top+bottom)/2+pan.y))*size-height/2;
   const images=[];
   for(let x=Math.floor(originX/256);x<(originX+width)/256;x++){
     for(let y=Math.max(0,Math.floor(originY/256));y<Math.min(tiles,(originY+height)/256);y++){
@@ -134,10 +134,10 @@ function geographicMap(stops, offset = 0) {
     <button type="button" class="btn" data-map-zoom="-1" aria-label="Zoom out" ${zoom === 0 ? "disabled" : ""}>−</button>
     <button type="button" class="btn" data-map-zoom="1" aria-label="Zoom in" ${zoom === 17 ? "disabled" : ""}>+</button>
     <button type="button" class="btn" data-map-zoom="reset">Fit route</button>
-  </div><svg viewBox="0 0 ${width} ${height}" aria-label="Map of saved trip locations">
-    <rect width="${width}" height="${height}" fill="#d9e6e8"/>${images.join("")}
+  </div><svg data-map-size="${size}" viewBox="0 0 ${width} ${height}" aria-label="Map of saved trip locations. Drag to pan.">
+    <rect width="${width}" height="${height}" fill="#d9e6e8"/><g>${images.join("")}
     <polyline points="${points.map(p=>xy(p).join(",")).join(" ")}" fill="none" stroke="#174d77" stroke-width="4" stroke-dasharray="8 5"/>${pins.join("")}
-    </svg><p>Dashed lines connect saved locations. Use Google Maps for driving directions.${points.length<stops.length ? " Some stops are missing coordinates." : ""} <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></p></div>`;
+    </g></svg><p>Dashed lines connect saved locations. Use Google Maps for driving directions.${points.length<stops.length ? " Some stops are missing coordinates." : ""} <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></p></div>`;
 }
 
 const routePinPoint = i => ({x:i % 2 ? 195 : 470, y:55 + i * 61});
