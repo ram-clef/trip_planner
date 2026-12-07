@@ -510,7 +510,7 @@ footer.wrap::before{
 .mode-switch span{width:18px;height:22px;font-size:14px}
 @media(max-width:540px){
  #themeTiles{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
- #themeTiles .tilepick{display:block;min-width:0}
+ #themeTiles .tilepick{display:block;grid-column:auto;min-width:0}
  #themeTiles .tile{min-width:0;padding:8px 3px;font-size:.78rem;overflow-wrap:anywhere}
  #liveHome>.row{gap:8px}
 }
